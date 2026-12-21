@@ -1,11 +1,15 @@
-// Writes practice scenarios and scores answers with the Anthropic API.
+// Writes practice scenarios and scores answers with an AI provider (Gemini by default, or Anthropic).
 // Every request needs a signed-in Supabase user and counts toward a per-user daily limit.
 
 const SUPA = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
-const KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const PROVIDER = (process.env.PROVIDER || "gemini").trim().toLowerCase();
+const KEY = PROVIDER === "anthropic" ? process.env.ANTHROPIC_API_KEY : PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : "";
+const MODEL = PROVIDER === "anthropic"
+  ? process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"
+  : process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const LIMIT = parseInt(process.env.DAILY_LIMIT || "40", 10);
+const MAX_TOKENS = 1800;
 
 const DOMAINS = ["Hospital billing and insurance claims", "Retail chain inventory", "University admissions", "Construction project billing", "Motor insurance claims", "Road freight and logistics", "Manufacturing finance and month-end close", "SaaS customer support", "IT staffing and recruitment", "Hotels and restaurants", "Bank loan operations", "Telecom field service", "Agri-trade and mandi supply", "E-commerce returns", "Pharma distribution", "Property management", "Legal and compliance services", "Electricity and utility billing", "Media and content operations", "Government service delivery"];
 
@@ -110,19 +114,41 @@ exports.handler = async (event) => {
     return /daily_limit/.test(t) ? json(429, { error: "Daily limit reached" }) : json(500, { error: "Usage check failed" });
   }
 
-  // 4. ask Claude
+  // 4. ask the AI provider
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1800, messages: [{ role: "user", content: prompt }] })
-    });
+    const r = await ask(prompt);
     if (r.status === 429) return json(429, { error: "Busy, try again" });
-    if (!r.ok) return json(502, { error: "Upstream error" });
-    const data = await r.json();
-    const text = (data.content || []).map((c) => c.text || "").join("");
+    if (!r.ok) {
+      console.error(PROVIDER + " error " + r.status + ": " + (await r.text()).slice(0, 500));
+      return json(502, { error: "Upstream error" });
+    }
+    const text = readText(await r.json());
     return json(200, { result: parseJson(text) });
   } catch (e) {
     return json(502, { error: "Could not read the answer" });
   }
 };
+
+function ask(prompt) {
+  if (PROVIDER === "anthropic") {
+    return fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, messages: [{ role: "user", content: prompt }] })
+    });
+  }
+  const gen = { maxOutputTokens: MAX_TOKENS, responseMimeType: "application/json" };
+  // Flash models think by default, which is slower and spends the output budget; turn it off.
+  if (/flash/.test(MODEL)) gen.thinkingConfig = { thinkingBudget: 0 };
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
+    method: "POST",
+    headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: gen })
+  });
+}
+
+function readText(data) {
+  if (PROVIDER === "anthropic") return (data.content || []).map((c) => c.text || "").join("");
+  const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+  return parts.map((p) => (p.thought ? "" : p.text || "")).join("");
+}

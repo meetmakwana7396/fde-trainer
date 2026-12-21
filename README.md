@@ -1,6 +1,6 @@
 # FDE Readiness Trainer
 
-Static site on Netlify, sign-in and data on Supabase, scenario writing and scoring through one Netlify Function that calls the Anthropic API.
+Static site on Netlify, sign-in and data on Supabase, scenario writing and scoring through one Netlify Function that calls an AI provider (Google Gemini by default, or Anthropic).
 
 ## Setup
 
@@ -10,16 +10,19 @@ Static site on Netlify, sign-in and data on Supabase, scenario writing and scori
    Under Site configuration > Environment variables add:
    - `SUPABASE_URL` (Project Settings > API > Project URL)
    - `SUPABASE_ANON_KEY` (the anon / publishable key; safe to be public)
-   - `ANTHROPIC_API_KEY` (from console.anthropic.com; keep it only here)
+   - optional `PROVIDER`: `gemini` (default) or `anthropic`
+   - for Gemini: `GEMINI_API_KEY` (from aistudio.google.com; keep it only here), optional `GEMINI_MODEL` (default `gemini-2.5-flash`)
+   - for Anthropic: `ANTHROPIC_API_KEY` (from console.anthropic.com; keep it only here), optional `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`)
    - optional `DAILY_LIMIT` (default 40 AI calls per person per day)
-   - optional `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`)
 3. Deploy. Open the site, choose "Create account" with your own email.
 4. Make yourself the team-view owner. In the Supabase SQL editor run:
    `insert into public.admins select id from auth.users where email = 'you@example.com';`
-5. After your 7 people have signed up, turn off new sign-ups: Authentication > Sign In / Providers > "Allow new users to sign up" off. (Or invite people from the Users page instead.) Otherwise anyone with the link can use your Anthropic budget, up to the daily limit each.
+5. After your 7 people have signed up, turn off new sign-ups: Authentication > Sign In / Providers > "Allow new users to sign up" off. (Or invite people from the Users page instead.) Otherwise anyone with the link can use your AI budget, up to the daily limit each.
 
 Never put the `service_role` key anywhere. This project does not use it.
 
 ## Notes
 - Admins see each person's summary (scores, streak, domains). Scenarios and answers stay private to each person.
-- Netlify Functions have a time limit on each call (about 10 to 26 seconds depending on plan). If scoring times out, set `ANTHROPIC_MODEL` to a faster model.
+- Netlify Functions have a time limit on each call (about 10 to 26 seconds depending on plan). If scoring times out, choose a faster model (`GEMINI_MODEL` or `ANTHROPIC_MODEL`).
+- Gemini's free tier has low per-minute request limits. The app writes or scores up to 3 scenarios at once, so busy moments may show "Busy, try again".
+- After changing an environment variable, redeploy so the function picks it up.
