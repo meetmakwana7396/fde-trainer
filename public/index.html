@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDE Readiness Self-Assessment</title>
+<meta name="claude:search" content="A sign-in training app for engineers moving into a Forward Deployed Engineer role. You take a 24-question skills assessment once, learn how to answer, then solve five fictional client discovery scenarios each working day. Claude scores your answers right away, and the app tracks your daily score, streak and knowledge of each business domain. Also known as an FDE practice tracker or discovery skills trainer.">
+<style>
+:root{--bg:#faf9f6;--card:#fff;--ink:#1f2328;--mute:#656d76;--line:#e3e1db;--acc:#2f5fd0;--accbg:#e8eefb;--ok:#1f8a4c;--mid:#b7791f;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181b;--card:#1f2226;--ink:#e8eaed;--mute:#9aa2ab;--line:#33383e;--acc:#7aa2ff;--accbg:#26324d;--ok:#4cc380;--mid:#e0a84a;--bad:#ef7a6c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16181b;--card:#1f2226;--ink:#e8eaed;--mute:#9aa2ab;--line:#33383e;--acc:#7aa2ff;--accbg:#26324d;--ok:#4cc380;--mid:#e0a84a;--bad:#ef7a6c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:26px;margin:8px 0 6px}
+h2{font-size:19px;margin:0 0 4px}
+h3{font-size:16px;margin:14px 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--line);margin-bottom:16px}
+.track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.fill{height:100%;background:var(--acc);width:0;transition:width .2s}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.q{margin:18px 0 0}
+.q b{display:block;margin-bottom:8px;font-weight:600}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;font-size:15px}
+.opt:hover{border-color:var(--acc)}
+.opt input{margin-top:4px;accent-color:var(--acc)}
+.opt:has(input:checked){background:var(--accbg);border-color:var(--acc)}
+button{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:11px 20px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button.small{padding:6px 12px;font-size:14px}
+#report{display:none}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.row .n{width:190px;font-size:14px}
+.row .b{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.row .b i{display:block;height:100%}
+.row .v{width:96px;text-align:right;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.verdict{border-left:5px solid var(--acc);background:var(--card);padding:14px 16px;border-radius:8px;margin:14px 0}
+ul{margin:6px 0 10px;padding-left:20px}
+li{margin:3px 0}
+svg{max-width:100%;height:auto;display:block;margin:0 auto}
+@media(max-width:560px){.row{flex-wrap:wrap}.row .n{width:100%}}
+.tabs{display:flex;gap:6px;margin:14px 0 6px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 14px;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--acc)}
+[hidden]{display:none!important}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:12px}
+td.c{text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:6px 0 14px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.d{font-size:12px;margin-left:4px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--mute);margin-left:6px;vertical-align:middle}
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.wait{color:var(--mid);border-color:var(--mid)}
+.chip{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--accbg);color:var(--acc)}
+.say{border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-style:italic}
+.ex{border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 12px;white-space:pre-wrap;font-size:14px}
+textarea.ans{width:100%;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;margin:4px 0 12px;resize:vertical}
+textarea.ans:disabled{opacity:.5}
+details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:600}
+.fb{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--bg)}
+.pre{white-space:pre-wrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.stat b{display:block;font-size:22px}
+.submitbar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-top:8px;z-index:4}
+.steps{display:flex;gap:6px;margin:6px 0 14px}
+.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+</style>
+<main>
+<h1>FDE Readiness Self-Assessment</h1>
+<p class="mute" id="who">Connecting…</p>
+<nav class="tabs" id="nav" hidden></nav>
+<div id="v-boot"><p class="mute" id="bootmsg">Loading…</p></div>
+<div id="v-assess" hidden>
+ <p class="mute" id="assessintro">24 questions, about 8 minutes. Every answer describes something you have actually done, so pick the line that is true today, not the one you hope to be true. Results are approximate and self-reported: the more honest the answers, the more useful the report.</p>
+ <div class="bar"><div class="mute" id="prog">0 of 24 answered</div><div class="track"><div class="fill" id="fill"></div></div></div>
+ <form id="form" onsubmit="return false"></form>
+ <p><button id="go" disabled>Show my report</button></p>
+ <section id="report"></section>
+</div>
+<div id="v-guide" hidden></div>
+<div id="v-today" hidden></div>
+<div id="v-progress" hidden></div>
+<div id="v-domains" hidden></div>
+<div id="v-team" hidden></div>
+</main>
+
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shim.js"></script>
+<script src="app.js"></script>
+</html>

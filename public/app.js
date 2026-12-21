@@ -1,0 +1,863 @@
+
+const STAGES=[
+{id:"disc",name:"1. Problem discovery",short:"Discovery",weight:2,qs:[
+ {q:"How many discovery conversations have you led with people who did not yet know what they wanted?",o:["None","1–2","3–9","10 or more"]},
+ {q:"A client says \"we need a dashboard / an AI tool.\" What do you do?",o:["Start listing features","Ask what they want in it","Ask them to walk through the last time the problem happened","Map the whole workflow, find where time or money leaks, and check it with the people doing the work"]},
+ {q:"How do you put a number on a client's pain?",o:["I don't","I say it would \"save time\"","I estimate hours × people × cost, sometimes","I always produce a validated figure (hours, cost, or lost revenue) and a business case"]},
+ {q:"How do you choose what to solve first?",o:["Build everything they ask for","Pick what is technically interesting","Rank by impact and feasibility","Narrow to one problem with a baseline metric and get the client to agree why it comes first"]}]},
+{id:"sol",name:"2. Solution design & proof of concept",short:"Solution & PoC",weight:1,qs:[
+ {q:"Scoping documents you have written:",o:["None","A feature list","Phased scope with out-of-scope items","Phased scope with success metrics the client agreed to before we built"]},
+ {q:"How fast can you get a demo in front of a client?",o:["Weeks","1–2 weeks","2–4 days","1–2 days, on client-like data, to confirm direction before commitment"]},
+ {q:"How do you define \"done\"?",o:["When the code is finished","When the feature list is complete","Against technical metrics","Against a business outcome with a baseline and a target"]},
+ {q:"The client asks for extra scope mid-project.",o:["Accept it","Accept it and absorb the pressure","Flag the trade-offs","Offer phased options and show the effect on the date and the metric"]}]},
+{id:"del",name:"3. On-time delivery & ownership",short:"Delivery",weight:1,qs:[
+ {q:"On your last 3 projects, how many shipped on the date you committed to?",o:["Mostly late","About half","Most","All, with documented sign-off"]},
+ {q:"How do you handle risks?",o:["Mention them when the problem is unavoidable","Sometimes mention them","Keep a risk log and report it weekly","Raise them early with mitigation options, before the date is affected"]},
+ {q:"Where does your ownership end?",o:["When the code is merged","When it is deployed","After user acceptance testing","After go-live, adoption, and client sign-off on the outcome"]},
+ {q:"How do you plan the work?",o:["One big release","Rough sprints","Milestones every 1–2 weeks with demos","Small demoable milestones, with estimates tracked against actuals"]}]},
+{id:"com",name:"4. Communication & consultant presence",short:"Communication",weight:1,qs:[
+ {q:"English in client-facing calls:",o:["I avoid them","I can follow but struggle to lead","I lead comfortably, with occasional struggles","I run workshops and executive calls with confidence"]},
+ {q:"Presenting to senior leaders (VP, CXO):",o:["Never","Once or twice, with notes","Several times, went fine","Regularly; they ask follow-ups and make decisions"]},
+ {q:"Explaining technical choices:",o:["I use technical terms","I try analogies","I usually link it to the outcome","I frame it as cost, risk, outcome and trade-off, and non-technical people understand"]},
+ {q:"Written client material (proposals, status updates, executive summaries):",o:["Rarely write any","Emails and docs for my team","Client-facing documents with some feedback","Proposals and summaries the client has approved"]}]},
+{id:"full",name:"5. Full-stack builder",short:"Full-stack",weight:1,qs:[
+ {q:"Backend and APIs:",o:["Haven't built any","Simple ones from tutorials","Designed and built APIs with auth and a database, alone","Production APIs with third-party integrations, queues and background jobs"]},
+ {q:"Data and pipelines:",o:["None","Basic SQL","Schema design and an ETL job","Production pipelines with scheduling and monitoring"]},
+ {q:"Testing your own work:",o:["Manual only","Some unit tests","Unit, integration and end-to-end tests","Automated tests in CI, so no QA is needed"]},
+ {q:"Have you shipped an app alone, from UI to API to database to deployment?",o:["No","A side project, with help","Yes, one project","Yes, several, in production, with clean UI from a component library and no designer"]}]},
+{id:"ai",name:"6. Applied AI",short:"Applied AI",weight:1,qs:[
+ {q:"LLM features:",o:["Chat use only","Small scripts calling an API","Built features with prompts and structured output","Shipped to production, handling cost, latency and failures"]},
+ {q:"Retrieval (RAG):",o:["Concept only","Followed a tutorial","Built it on real documents and tuned chunking and retrieval","Used hybrid search or reranking, and measured it on an eval set"]},
+ {q:"Evals:",o:["None","I eyeball outputs","A small test set","An eval set with metrics, re-run whenever the prompt or model changes"]},
+ {q:"Agents and tools:",o:["None","A simple tool call","A multi-step agent with tools and guardrails","An agent connected to client systems with permissions, logging and human fallback"]}]}
+];
+const RESL={
+disc:{act:"Interview 5 people about how they do a workflow today (friends, other teams, small businesses). For each, write the steps, the time per step, and one number for the pain.",res:[
+ ["The Mom Test (Rob Fitzpatrick)","https://www.momtestbook.com"],
+ ["SPIN Selling (Neil Rackham), book search","https://openlibrary.org/search?q=SPIN+Selling+Neil+Rackham"],
+ ["Continuous Discovery Habits (Teresa Torres)","https://www.producttalk.org"],
+ ["Palantir forward deployed engineer write-ups, search","https://www.google.com/search?q=palantir+forward+deployed+engineer+day+in+the+life"],
+ ["Value stream mapping basics, search","https://www.google.com/search?q=value+stream+mapping+basics"]]},
+sol:{act:"Write a one-page, three-phase proposal with a success metric for a problem you found, and build a demo for it in 2 days.",res:[
+ ["Shape Up (Basecamp, free online)","https://basecamp.com/shapeup"],
+ ["Jobs to be Done (Clayton Christensen), search","https://www.google.com/search?q=jobs+to+be+done+framework+christensen"],
+ ["Architecture decision records (ADR)","https://adr.github.io"]]},
+del:{act:"On your current work, start a risk log and a weekly status note. Record the date you commit to and the date you hit, for every milestone.",res:[
+ ["Software Estimation (Steve McConnell), book search","https://openlibrary.org/search?q=Software+Estimation+McConnell"],
+ ["RAID log (risks, assumptions, issues, dependencies), search","https://www.google.com/search?q=RAID+log+template+risks+assumptions+issues+dependencies"],
+ ["Weekly status format: done, next, risks, decisions needed, search","https://www.google.com/search?q=weekly+project+status+update+template+risks+decisions"]]},
+com:{act:"Record a 3-minute video explaining one technical choice to a CFO, ending with cost and outcome. Watch it back and rewrite it until a stranger can repeat your point.",res:[
+ ["The Pyramid Principle (Barbara Minto), book search","https://openlibrary.org/search?q=The+Pyramid+Principle+Minto"],
+ ["The Trusted Advisor (Maister), book search","https://openlibrary.org/search?q=The+Trusted+Advisor+Maister"],
+ ["Crucial Conversations, book search","https://openlibrary.org/search?q=Crucial+Conversations"],
+ ["Toastmasters, find a club","https://www.toastmasters.org"]]},
+full:{act:"In one weekend, ship a live app with API, database, auth, a component-library UI, tests and CI. Put the URL in your portfolio.",res:[
+ ["Next.js documentation","https://nextjs.org/docs"],
+ ["FastAPI documentation","https://fastapi.tiangolo.com"],
+ ["Playwright end-to-end testing","https://playwright.dev"],
+ ["Designing Data-Intensive Applications (Kleppmann)","https://dataintensive.net"],
+ ["Docker get started","https://docs.docker.com/get-started/"],
+ ["Refactoring UI, design for developers","https://www.refactoringui.com"]]},
+ai:{act:"Build RAG over a real document set, write 30 evaluation questions with expected answers, and report hit rate and faithfulness. Then add one tool-calling step.",res:[
+ ["Anthropic documentation","https://docs.claude.com"],
+ ["Anthropic cookbook (examples)","https://github.com/anthropics/anthropic-cookbook"],
+ ["Building effective agents (Anthropic)","https://www.anthropic.com/engineering/building-effective-agents"],
+ ["Your AI Product Needs Evals (Hamel Husain)","https://hamel.dev/blog/posts/evals/"],
+ ["Patterns for building LLM systems (Eugene Yan)","https://eugeneyan.com/writing/llm-patterns/"],
+ ["AI Engineering (Chip Huyen)","https://huyenchip.com/books/"],
+ ["Model Context Protocol docs","https://modelcontextprotocol.io"]]}
+};
+const DOMAINS=["Hospital billing and insurance claims","Retail chain inventory","University admissions","Construction project billing","Motor insurance claims","Road freight and logistics","Manufacturing finance and month-end close","SaaS customer support","IT staffing and recruitment","Hotels and restaurants","Bank loan operations","Telecom field service","Agri-trade and mandi supply","E-commerce returns","Pharma distribution","Property management","Legal and compliance services","Electricity and utility billing","Media and content operations","Government service delivery"];
+const CRIT=[["q","Discovery questions"],["w","Workflow map"],["p","Pain number"],["f","Focus and phase 1"]];
+const FIELDS=[
+ ["q","Your first 10 discovery questions","What would you ask before proposing anything? Open questions about the past, not leading ones.",6],
+ ["w","The workflow, step by step, with minutes","Rebuild the process as numbered steps. Use the given times where you have them, estimate the rest and label them as assumed, and mark where time or money leaks.",6],
+ ["p","The pain as a number, with assumptions","Show the formula. Mark which numbers were given and which you assumed. Give a monthly and an annual figure.",5],
+ ["f","The one problem to solve first, why, and the phase 1 success metric","One problem, one metric with a baseline and a target.",5]];
+const HABIT={q:"Write every discovery question about the last time it happened (walk me through...), never about the future or opinions.",w:"Number the steps, put minutes on each, and mark the one step where time or money leaks.",p:"Write the formula, label each input as given or assumed, and show both the monthly and the annual figure.",f:"Pick one problem, state why it comes first, and write a phase 1 metric with a baseline and a target."};
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+function el(t,p,...k){const e=document.createElement(t);if(p)for(const x in p){if(x==="text")e.textContent=p[x];else if(x==="style")e.style.cssText=p[x];else e[x]=p[x]}k.flat().forEach(c=>{if(c!==null&&c!==undefined&&c!==false)e.append(c)});return e}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const fromYmd=s=>{const a=s.split("-").map(Number);return new Date(a[0],a[1]-1,a[2])};
+const fmtD=s=>fromYmd(s).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+const fmtDate=t=>new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const todayStr=()=>ymd(new Date());
+const isWeekday=d=>{const x=(d||new Date()).getDay();return x>=1&&x<=5};
+function prevWeekday(d){const c=new Date(d.getTime());do{c.setDate(c.getDate()-1)}while(!isWeekday(c));return c}
+function nextWeekdayAfter(d){const c=new Date(d.getTime());do{c.setDate(c.getDate()+1)}while(!isWeekday(c));return c}
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const COLS=["#2f5fd0","#d9822b","#1f8a4c","#b83280","#7c5cd6","#0e8aa0"];
+function level(p){
+ if(p>=85)return{l:"Strong (about level 4)",c:"var(--ok)"};
+ if(p>=65)return{l:"Ready (about level 3)",c:"var(--ok)"};
+ if(p>=35)return{l:"Developing (about level 2)",c:"var(--mid)"};
+ return{l:"Gap (level 0–1)",c:"var(--bad)"};
+}
+function pctCell(p){const td=el("td",{className:"c",text:p+"%"});td.style.color=level(p).c;td.style.fontWeight="600";return td}
+function delta(a,b){const d=a-b;const s=el("span",{className:"d",text:(d>0?"+":"")+d});s.style.color=d>0?"var(--ok)":d<0?"var(--bad)":"var(--mute)";return s}
+async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;try{out[k]={ok:true,v:await fn(items[k],k)}}catch(e){out[k]={ok:false,e}}}}));return out}
+async function retry1(fn){try{return await fn()}catch(e){const c=e&&e.code;if(c==="not_granted"||c==="sampling_disabled"||c==="not_declared"||c==="cancelled"||c==="capability_disabled")throw e;await new Promise(r=>setTimeout(r,2500));return await fn()}}
+let samplePromise=null;
+function getSample(){if(!samplePromise)samplePromise=claude.use("sample");return samplePromise}
+function sampleMsg(e){const c=e&&e.code;
+ if(c==="not_granted")return "Scoring and scenario writing are unavailable right now. Try again later.";
+ if(c==="rate_limited")return "You have reached today's limit for scenario writing and scoring, or there were too many requests. Try again tomorrow or in a few minutes.";
+ if(c==="sampling_disabled")return "The scoring service is not available for your account.";
+ return "The scoring service did not answer. Try again in a moment."}
+
+/* ---------- state ---------- */
+const S={db:null,user:null,me:null,owner:false,canEdit:false,name:"",P:null,view:"",setDoc:null,lastDoc:null,todayLoaded:false,gen:null,genErr:null,scoring:false,scoreErr:null,submitting:false,setView:null,team:null,teamUnsub:null,progressSet:false};
+const state={a:{}};
+const dayPath=id=>"people/"+S.me+"/days/"+id;
+
+async function saveP(mut){
+ const ref=S.db.doc("people/"+S.me);
+ const snap=await ref.get();
+ if(!snap.exists&&snap.metadata&&snap.metadata.fromCache&&!S.P)throw new Error("offline");
+ const cur=snap.exists?clone(snap.data()):(S.P?clone(S.P):{uid:S.me,createdAt:Date.now()});
+ mut(cur);cur.uid=S.me;
+ await ref.set(cur);S.P=cur;return cur;
+}
+let dayQ=Promise.resolve();
+function saveDay(d){const snapshot=clone(d);dayQ=dayQ.then(()=>S.db.doc(dayPath(d.id)).set(snapshot));return dayQ}
+
+/* ---------- boot and routing ---------- */
+function bootMsg(t){$("bootmsg").textContent=t;$("v-boot").hidden=false}
+async function boot(){
+ try{S.user=await claude.use("user");S.db=await claude.use("db")}catch(e){S.user=null;S.db=null}
+ if(!S.user||!S.db||typeof S.user.id!=="function"){$("who").textContent="Not signed in.";bootMsg("Sign in to use this app.");return}
+ try{S.me=await S.user.id()}catch(e){S.me=null}
+ if(!S.me){$("who").textContent="Not signed in.";bootMsg("Sign in to use this app.");return}
+ try{S.owner=await S.user.isOwner();S.canEdit=await S.user.canEdit();const m=await S.user.me();S.name=(m&&m.name)||""}catch(e){}
+ $("who").textContent="Signed in"+(S.name?" as "+S.name:"")+". Your answers and scores are private to you. The owner sees a summary on the Team tab.";
+ let timer=setTimeout(()=>bootMsg("Still connecting to your saved data…"),8000);
+ try{
+  const snap=await S.db.doc("people/"+S.me).get();
+  S.P=snap.exists?clone(snap.data()):null;
+  if(!S.P){
+   try{const old=await S.db.doc("results/"+S.me).get();
+    if(old.exists){const att=(old.data().attempts)||[];if(att.length)S.P={uid:S.me,createdAt:Date.now(),assessment:{attempts:att}}}}catch(e){}
+  }
+ }catch(e){clearTimeout(timer);bootMsg("Could not load your data. Check your connection and reload.");return}
+ clearTimeout(timer);
+ $("v-boot").hidden=true;
+ route();
+}
+function assessed(){return !!(S.P&&S.P.assessment&&S.P.assessment.attempts&&S.P.assessment.attempts.length)}
+function route(){
+ if(!assessed())return show("assess");
+ if(!S.P.onboarded)return show("guide");
+ show("today");
+}
+function buildNav(){
+ const nav=$("nav");
+ if(!assessed()||!S.P.onboarded){nav.hidden=true;return}
+ const tabs=[["today","Today"],["progress","Progress"],["domains","Domains"],["assess","Assessment"]];
+ if(S.canEdit)tabs.push(["team","Team"]);
+ nav.replaceChildren(...tabs.map(([k,n])=>{const b=el("button",{className:"tab"+(S.view===k?" on":""),text:n});b.onclick=()=>show(k);return b}));
+ nav.hidden=false;
+}
+function show(v){
+ S.view=v;
+ ["assess","guide","today","progress","domains","team"].forEach(k=>$("v-"+k).hidden=(k!==v));
+ buildNav();
+ if(v==="assess")startAssessment();
+ if(v==="guide")renderGuide();
+ if(v==="today")renderToday();
+ if(v==="progress")renderProgress();
+ if(v==="domains")renderDomains();
+ if(v==="team"){watchTeam();renderTeam()}
+ window.scrollTo({top:0});
+}
+
+/* ---------- assessment ---------- */
+const form=$("form");
+const total=STAGES.reduce((s,x)=>s+x.qs.length,0);
+function startAssessment(){
+ state.a={};$("report").style.display="none";$("report").replaceChildren();
+ $("assessintro").textContent=assessed()
+  ?"Retake the assessment to see how you have moved. Your earlier results stay saved. About 8 minutes."
+  :"Start here. 24 questions, about 8 minutes. Every answer describes something you have actually done, so pick the line that is true today, not the one you hope to be true. After you save your result, you will get a short guide and your first set of practice scenarios.";
+ build();
+}
+function build(){
+ form.innerHTML="";
+ STAGES.forEach((st,si)=>{
+  const d=document.createElement("div");d.className="stage";
+  d.innerHTML=`<h2>${st.name}</h2>`+(st.weight>1?`<p class="mute">The lead skill, so it counts double in your overall score.</p>`:"");
+  st.qs.forEach((q,qi)=>{
+   const k=si+"_"+qi;
+   const w=document.createElement("div");w.className="q";
+   w.innerHTML=`<b>${q.q}</b>`;
+   q.o.forEach((t,oi)=>{
+    const l=document.createElement("label");l.className="opt";
+    const i=document.createElement("input");i.type="radio";i.name=k;i.value=oi;
+    if(state.a[k]===oi)i.checked=true;
+    i.addEventListener("change",()=>{state.a[k]=oi;update()});
+    const s=document.createElement("span");s.textContent=t;
+    l.append(i,s);w.append(l);
+   });
+   d.append(w);
+  });
+  form.append(d);
+ });
+ update();
+}
+function update(){
+ const n=Object.keys(state.a).length;
+ $("prog").textContent=n+" of "+total+" answered";
+ $("fill").style.width=(n/total*100)+"%";
+ $("go").disabled=n<total;
+}
+function scores(){return STAGES.map((st,si)=>{let sum=0;st.qs.forEach((_,qi)=>sum+=state.a[si+"_"+qi]);return Math.round(sum/(st.qs.length*3)*100)})}
+function allAnswers(){const out=[];STAGES.forEach((st,si)=>st.qs.forEach((_,qi)=>out.push(state.a[si+"_"+qi])));return out}
+function radar(sc){
+ const Sz=340,c=Sz/2,R=105,n=STAGES.length;
+ const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[c+Math.cos(a)*r,c+Math.sin(a)*r]};
+ let g="";
+ [35,65,100].forEach(p=>{g+=`<polygon points="${STAGES.map((_,i)=>pt(i,R*p/100).join(",")).join(" ")}" fill="none" stroke="var(--line)" stroke-width="1"${p===65?' stroke-dasharray="4 3"':''}/>`});
+ STAGES.forEach((s,i)=>{
+  const[x,y]=pt(i,R);g+=`<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;
+  const[lx,ly]=pt(i,R+26);
+  const anchor=lx<c-8?"end":lx>c+8?"start":"middle";
+  g+=`<text x="${lx}" y="${ly+4}" text-anchor="${anchor}" font-size="12" fill="var(--ink)">${s.short}</text>`;
+ });
+ g+=`<polygon points="${sc.map((p,i)=>pt(i,R*p/100).join(",")).join(" ")}" fill="var(--acc)" fill-opacity=".25" stroke="var(--acc)" stroke-width="2"/>`;
+ sc.forEach((p,i)=>{const[x,y]=pt(i,R*p/100);g+=`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--acc)"/>`});
+ return`<svg viewBox="0 0 ${Sz} ${Sz}" width="${Sz}" role="img" aria-label="Radar chart of your six stage scores. Dashed ring marks the ready threshold of 65 percent.">${g}</svg><p class="mute" style="text-align:center">Dashed ring = ready threshold (65%)</p>`;
+}
+function report(){
+ const sc=scores();
+ const wsum=STAGES.reduce((s,x)=>s+x.weight,0);
+ const overall=Math.round(STAGES.reduce((s,x,i)=>s+x.weight*sc[i],0)/wsum);
+ const allReady=sc.every(p=>p>=65), discOK=sc[0]>=85;
+ const ol=level(overall);
+ let verdict;
+ if(allReady&&discOK)verdict="You meet the bar on paper: every stage is at about level 3 or better and discovery is at level 4. The remaining proof is real: one end-to-end client engagement delivered on its committed date with a sign-off.";
+ else if(allReady)verdict="Every stage is at about level 3 or better, but discovery is the lead skill and needs to reach level 4. Spend your next effort on live discovery conversations with real prospects.";
+ else verdict="Not ready to run FDE engagements alone yet, which is normal at this point. The gaps below are ranked by how far each is from the threshold, and fixing the top two will move you most.";
+ let h=`<h2 style="font-size:22px;margin-top:8px">Your report</h2>
+ <div class="verdict"><p><b>Overall: ${overall}%</b> <span class="pill" style="background:${ol.c}">${ol.l}</span></p><p style="margin:0">${verdict}</p></div>
+ ${radar(sc)}
+ <h2 style="margin-top:20px">Score by stage</h2>`;
+ STAGES.forEach((st,i)=>{
+  const l=level(sc[i]);
+  h+=`<div class="row"><div class="n">${st.short}</div><div class="b"><i style="width:${sc[i]}%;background:${l.c}"></i></div><div class="v">${sc[i]}% · ${l.l.split(" (")[0]}</div></div>`;
+ });
+ h+=`<h2 style="margin-top:22px">What to work on, weakest first</h2><p class="mute">Every stage is listed so you can keep improving. Links marked "search" open a web search, because books have no single official page.</p><div id="plan"></div><div id="copyslot"></div>`;
+ h+=`<div class="verdict" id="savebox"><p><b>Save this result</b></p><p class="mute" id="savenote"></p><button id="savebtn">Save and continue</button></div>
+ <p><button class="ghost" id="again">Change my answers</button></p>`;
+ const r=$("report");r.innerHTML=h;r.style.display="block";
+ setupSave(sc,overall);
+ $("plan").replaceChildren(buildPlan(sc,allAnswers()));
+ $("copyslot").replaceChildren(copyBox(()=>planText(sc,overall,allAnswers())));
+ $("again").onclick=()=>{r.style.display="none";window.scrollTo({top:0,behavior:"smooth"})};
+ r.scrollIntoView({behavior:"smooth"});
+}
+$("go").addEventListener("click",report);
+function setupSave(sc,overall){
+ const note=$("savenote"),btn=$("savebtn");
+ note.textContent="Saved privately to your account so you can see your progress over time."+(S.P&&S.P.onboarded?"":" Next you get a short guide to the daily practice.");
+ btn.textContent=(S.P&&S.P.onboarded)?"Save this result":"Save and continue";
+ btn.onclick=async()=>{
+  btn.disabled=true;btn.textContent="Saving…";
+  try{
+   const a=allAnswers();
+   await saveP(p=>{const as=p.assessment=p.assessment||{attempts:[]};as.attempts=(as.attempts||[]).slice(-199).concat([{t:Date.now(),a,s:sc,o:overall}])});
+   btn.textContent="Saved";note.textContent="Saved.";
+   setTimeout(route,500);
+  }catch(e){btn.disabled=false;btn.textContent="Save and continue";note.textContent="Could not save. Check your connection and that you were invited as a Contributor, then try again."}
+ };
+}
+function stageBase(si){let n=0;for(let i=0;i<si;i++)n+=STAGES[i].qs.length;return n}
+function buildPlan(sc,ans){
+ const box=el("div");
+ sc.map((_,i)=>i).sort((a,b)=>sc[a]-sc[b]).forEach(si=>{
+  const st=STAGES[si],r=RESL[st.id],base=stageBase(si);
+  const card=el("div",{className:"stage"});
+  card.append(el("h2",{text:st.name+" ("+sc[si]+"%)"}),
+   el("p",{className:"mute",text:sc[si]>=65?"Above the ready threshold. Aim for level 4 through real client work.":"Below the ready threshold of 65%: a priority gap."}));
+  const items=[];
+  st.qs.forEach((q,qi)=>{const a=ans[base+qi];if(a<3){
+   const li=el("li");
+   li.append(el("b",{text:q.q}),el("br"),document.createTextNode("You are at: "+q.o[a]),el("br"),document.createTextNode("Next level: "+q.o[a+1]));
+   items.push(li)}});
+  if(items.length){card.append(el("p",{style:"margin-bottom:2px",text:"Work on:"}),el("ul",null,items))}
+  else card.append(el("p",{text:"Every answer here is at the top level. Keep it up with real engagements."}));
+  card.append(el("p",null,el("b",{text:"Do this first: "}),document.createTextNode(r.act)));
+  const ul=el("ul");
+  r.res.forEach(([t,u])=>ul.append(el("li",null,el("a",{href:u,target:"_blank",rel:"noopener noreferrer",text:t}))));
+  card.append(el("p",{style:"margin-bottom:2px"},el("b",{text:"Resources"})),ul);
+  box.append(card);
+ });
+ return box;
+}
+function planText(sc,overall,ans){
+ let t="FDE readiness report\nOverall: "+overall+"% ("+level(overall).l+")\n\n";
+ sc.map((_,i)=>i).sort((a,b)=>sc[a]-sc[b]).forEach(si=>{
+  const st=STAGES[si],r=RESL[st.id],base=stageBase(si);
+  t+=st.name+": "+sc[si]+"% ("+level(sc[si]).l+")\n";
+  st.qs.forEach((q,qi)=>{const a=ans[base+qi];if(a<3)t+="  - "+q.q+"\n    Now: "+q.o[a]+"\n    Next: "+q.o[a+1]+"\n"});
+  t+="  Do this first: "+r.act+"\n  Resources:\n"+r.res.map(x=>"    - "+x[0]+" "+x[1]).join("\n")+"\n\n";
+ });
+ return t;
+}
+function copyBox(getText){
+ const wrap=el("div",{style:"margin:12px 0"});
+ const msg=el("span",{className:"mute",style:"margin-left:10px"});
+ const ta=el("textarea",{readOnly:true,hidden:true,rows:10,style:"width:100%;margin-top:10px;font:13px/1.4 ui-monospace,monospace;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px"});
+ const btn=el("button",{className:"ghost",text:"Copy report as text"});
+ btn.onclick=async()=>{
+  const txt=getText();ta.value=txt;
+  try{await navigator.clipboard.writeText(txt);msg.textContent="Copied to clipboard.";ta.hidden=true}
+  catch(e){ta.hidden=false;ta.focus();ta.select();msg.textContent="Select the text below and press Ctrl+C (Cmd+C on Mac)."}
+ };
+ wrap.append(btn,msg,ta);return wrap;
+}
+
+/* ---------- first-time guide ---------- */
+const GUIDE=[
+{t:"How each day works",b:()=>[
+ el("p",{text:"Each working day you get five client scenarios from five different business domains. Every scenario is a client who names a solution but cannot yet name the problem."}),
+ el("ul",null,
+  el("li",{text:"Answer four boxes for each scenario: your discovery questions, the workflow with minutes, the pain as a number, and the one problem to solve first."}),
+  el("li",{text:"You can submit only when all five are answered. If you cannot answer one, mark it as unanswered. It is not scored, and you still get the worked answer to learn from."}),
+  el("li",{text:"After you submit, your feedback and score appear straight away and are saved."}),
+  el("li",{text:"If you do not submit today, the same five stay waiting for you. If you submit two days later, the days in between are not counted. The set counts for the day you submit it."}),
+  el("li",{text:"No new set is created on Saturday or Sunday. A new set unlocks on the next working day after you submit."}),
+  el("li",{text:"Every scenario belongs to a business domain, and the app tracks how well you understand each one over time."}))]},
+{t:"How to think",b:()=>[
+ el("p",{text:"A client rarely knows the real problem. They tell you the solution they have heard of: an app, a chatbot, a dashboard. Your job is to find the problem behind it and put a number on it."}),
+ el("ul",null,
+  el("li",{text:"Ask about the last time it happened, not about the future. \"Walk me through the last time you did this\" beats \"What would you like?\""}),
+  el("li",{text:"Rebuild the process step by step and ask how long each step takes."}),
+  el("li",{text:"Find the leak: the one step where time or money is lost, or where errors cost the most."}),
+  el("li",{text:"Turn it into a number: hours or rupees, times how often, times how many people."}),
+  el("li",{text:"Choose one problem to fix first and say how you will know it worked."}),
+  el("li",{text:"Not every fact matters. Some facts are distractions, and deciding what to ignore is part of the skill."}))]},
+{t:"A worked example",b:()=>[
+ el("p",{text:"Scenario: a print shop owner says, \"We need an app to track jobs.\" Facts: 120 jobs a month. Preparing a quote by hand takes 25 minutes. About 15% of quotes are redone because specs were missing. Staff cost is about ₹300 an hour. The owner is also thinking about a new website."}),
+ el("h3",{text:"1. Discovery questions"}),
+ el("div",{className:"ex",text:"1. Walk me through the last quote you prepared, from the call to sending it.\n2. Where did the details come from, and where did you write them down?\n3. The last time a quote had to be redone, what was missing?\n4. How often does that happen in a month?\n5. Who else touches a quote before the customer gets it?\n6. How long did the last quote take, start to finish?\n7. What have you tried so far to fix this?\n8. Who decides on spending, and what budget is there?"}),
+ el("h3",{text:"2. Workflow with minutes"}),
+ el("div",{className:"ex",text:"1. Customer sends specs on WhatsApp: 5 min\n2. Owner copies specs onto paper: 5 min\n3. Price rebuilt in Excel from the rate card each time: 15 min  (LEAK: same work repeated for every quote)\n4. Quote sent back: 0 min\nTotal 25 min. About 15% are redone because specs were missing."}),
+ el("h3",{text:"3. Pain as a number"}),
+ el("div",{className:"ex",text:"Quotes: 120 x 25 min = 50 hours a month (given).\nRework: 15% x 120 = 18 quotes x 20 min = 6 hours (20 min is my assumption).\nTotal 56 hours x ₹300 = ₹16,800 a month, about ₹2.0 lakh a year (₹201,600)."}),
+ el("h3",{text:"4. One problem and phase 1"}),
+ el("div",{className:"ex",text:"Fix quote preparation first. 50 of the 56 hours (89%) are here, and a rate-card template is quick to build. The website is a distraction.\nPhase 1: a quote template with the rate card and a spec checklist.\nMetric: 25 minutes per quote today, target 10 within 4 weeks. Rework 15% today, target 5%."})]},
+{t:"How you are scored",b:()=>[
+ el("p",{text:"Each box is scored 0 to 4. The scenario total is out of 100. Your day score is the average of the scenarios you answered."}),
+ el("ul",null,
+  el("li",null,el("b",{text:"Discovery questions: "}),document.createTextNode("4 means about 10 open questions about specific past events, covering workflow, frequency, cost of errors, who is affected, what was tried, and who decides.")),
+  el("li",null,el("b",{text:"Workflow map: "}),document.createTextNode("4 means numbered steps with minutes, the leak clearly marked, and consistent with the facts.")),
+  el("li",null,el("b",{text:"Pain number: "}),document.createTextNode("4 means the right formula, given and assumed numbers labeled, monthly and annual figures, and correct arithmetic.")),
+  el("li",null,el("b",{text:"Focus and phase 1: "}),document.createTextNode("4 means one problem with a reason, a phase 1 scope, and a metric with a baseline and a target."))),
+ el("p",{className:"mute",text:"Unanswered scenarios are not scored, so skipping does not lower your average. Skipping too often means you are not practicing."})]},
+{t:"Mistakes to avoid",b:()=>[
+ el("ul",null,
+  el("li",{text:"Asking \"Would you like a dashboard?\" This leads the client toward your idea."}),
+  el("li",{text:"Writing steps with no times. Without minutes you cannot find the leak."}),
+  el("li",{text:"Giving a number without the formula, or mixing given facts with your guesses."}),
+  el("li",{text:"Choosing everything. Pick one problem and say why it comes first."}),
+  el("li",{text:"Treating every fact as important. Some are noise."}),
+  el("li",{text:"Forgetting the success metric. Always write a baseline and a target."})),
+ el("p",{text:"Ready? Continue to practice, then press the button to generate today's five questions."})]}
+];
+let guideIdx=0;
+function renderGuide(){
+ const box=$("v-guide");
+ const g=GUIDE[guideIdx];
+ const steps=el("div",{className:"steps"},GUIDE.map((_,i)=>el("i",{className:i<=guideIdx?"on":""})));
+ const first=!S.P.onboarded;
+ const back=el("button",{className:"ghost",text:"Back"});back.hidden=guideIdx===0;back.onclick=()=>{guideIdx--;renderGuide()};
+ const last=guideIdx===GUIDE.length-1;
+ const next=el("button",{text:last?(first?"Continue to practice":"Back to today's set"):"Next"});
+ next.onclick=async()=>{
+  if(!last){guideIdx++;renderGuide();window.scrollTo({top:0});return}
+  if(first){next.disabled=true;try{await saveP(p=>{p.onboarded=Date.now()})}catch(e){next.disabled=false;next.textContent="Could not save. Try again";return}}
+  guideIdx=0;show("today");
+ };
+ box.replaceChildren(el("h2",{style:"margin-top:8px",text:"How to answer"}),steps,el("div",{className:"stage"},el("h2",{text:(guideIdx+1)+". "+g.t}),g.b()),el("div",{className:"btns"},back,next));
+}
+
+/* ---------- daily scenarios ---------- */
+function eligible(){
+ if(S.P.activeSetId)return false;
+ if(!isWeekday())return false;
+ if(S.P.lastSubmitDate&&S.P.lastSubmitDate>=todayStr())return false;
+ return true;
+}
+function nextUnlockText(){
+ const t=todayStr();
+ if(!S.P.activeSetId&&isWeekday()&&!(S.P.lastSubmitDate&&S.P.lastSubmitDate>=t))return "Your next set is ready.";
+ const d=nextWeekdayAfter(new Date());
+ return "Your next set unlocks on "+fmtD(ymd(d))+(isWeekday()?"":" (no new sets on weekends)")+".";
+}
+function streakOf(P){
+ const set=new Set(((P&&P.days)||[]).map(x=>x.date));
+ if(!set.size)return 0;
+ let cur=new Date();
+ if(!set.has(ymd(cur)))cur=isWeekday(cur)?prevWeekday(cur):cur;
+ while(!isWeekday(cur)&&!set.has(ymd(cur)))cur=prevWeekday(cur);
+ let n=0;
+ while(set.has(ymd(cur))){n++;cur=prevWeekday(cur)}
+ return n;
+}
+function longestStreak(P){
+ const ds=[...new Set(((P&&P.days)||[]).map(x=>x.date))].sort();
+ let best=0,run=0,prev=null;
+ ds.forEach(s=>{
+  const d=fromYmd(s);
+  run=(prev&&ymd(prevWeekday(d))===prev)?run+1:1;
+  prev=s;if(run>best)best=run;
+ });
+ return best;
+}
+function streakCalendar(P){
+ const done=new Set(((P&&P.days)||[]).map(x=>x.date));
+ const now=new Date(),t=ymd(now);
+ const mon=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ mon.setDate(mon.getDate()-((mon.getDay()+6)%7)-28);
+ const grid=el("div",{style:"display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:300px"});
+ ["Mon","Tue","Wed","Thu","Fri"].forEach(n=>grid.append(el("div",{className:"mute",style:"text-align:center;font-size:12px",text:n})));
+ for(let w=0;w<5;w++)for(let i=0;i<5;i++){
+  const c=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+w*7+i),s=ymd(c);
+  const cell=el("div",{title:fmtD(s)+(done.has(s)?": counted":""),style:"height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px"});
+  const future=s>t;
+  cell.textContent=String(c.getDate());
+  if(done.has(s)){cell.style.background="var(--ok)";cell.style.color="#fff";cell.style.fontWeight="600"}
+  else{cell.style.background=future?"transparent":"var(--line)";cell.style.color="var(--mute)";if(future)cell.style.border="1px dashed var(--line)"}
+  if(s===t)cell.style.outline="2px solid var(--acc)";
+  grid.append(cell);
+ }
+ return el("div",null,grid,el("p",{className:"mute",style:"margin-top:6px",text:"Last 5 weeks, working days only. Green = a set counted for that day."}));
+}
+function pickDomains(){
+ const st=S.P.domains||{},last=new Set(S.P.lastDomains||[]);
+ const rank=DOMAINS.map(n=>{const d=st[n];const seen=d&&d.n>0;return{n,score:(seen?100+d.sum/d.n:0)+Math.random()*25+(last.has(n)?500:0)}});
+ rank.sort((a,b)=>a.score-b.score);
+ return rank.slice(0,5).map(x=>x.n);
+}
+async function genScenario(sample,dom){
+ const r=await sample.scenario(dom);
+ const s=x=>typeof x==="string"&&x.trim()?x.trim().slice(0,1500):null;
+ const facts=Array.isArray(r&&r.facts)?r.facts.map(x=>String(x).slice(0,400)).filter(Boolean).slice(0,8):[];
+ const o={name:s(r&&r.name),role:s(r&&r.role),company:s(r&&r.company),opening:s(r&&r.opening),background:s(r&&r.background),workflow:s(r&&r.workflow)};
+ if(Object.values(o).some(v=>!v)||facts.length<5)throw Object.assign(new Error("bad scenario"),{code:"invalid_json"});
+ o.facts=facts;o.domain=dom;return o;
+}
+async function startSet(){
+ if(S.gen&&S.gen.busy)return;
+ S.gen={busy:true,done:0};S.genErr=null;
+ if(S.view==="today")renderToday();
+ try{
+  const sample=await getSample();
+  if(!sample)throw {code:"not_granted"};
+  const doms=pickDomains();
+  const res=await pool(doms,3,async dom=>{const o=await retry1(()=>genScenario(sample,dom));S.gen.done++;if(S.view==="today")renderToday();return o});
+  const bad=res.find(r=>!r.ok);
+  if(bad)throw bad.e;
+  const id="s"+Date.now();
+  const d={id,status:"open",createdAt:Date.now(),createdDate:todayStr(),scenarios:res.map((r,i)=>Object.assign({id:"q"+(i+1)},r.v)),answers:{}};
+  await S.db.doc(dayPath(id)).set(d);
+  await saveP(p=>{p.activeSetId=id;p.setCount=(p.setCount||0)+1});
+  S.setDoc=d;S.setView=null;
+ }catch(e){S.genErr=(e&&e.code)?sampleMsg(e):"Could not create today's set. Try again."}
+ S.gen=null;
+ if(S.view==="today")renderToday();
+}
+async function loadToday(){
+ try{
+  if(S.P.activeSetId){
+   const s=await S.db.doc(dayPath(S.P.activeSetId)).get();
+   if(s.exists)S.setDoc=clone(s.data());else{S.setDoc=null;await saveP(p=>{p.activeSetId=null})}
+  }else S.setDoc=null;
+  if(!S.setDoc&&S.P.lastSetId&&!S.lastDoc){const s=await S.db.doc(dayPath(S.P.lastSetId)).get();if(s.exists)S.lastDoc=clone(s.data())}
+  S.todayLoaded=true;
+ }catch(e){S.todayErr=true}
+}
+function todayHeader(){
+ const st=streakOf(S.P),days=(S.P.days||[]);
+ const last7=days.slice(-7).filter(x=>typeof x.score==="number").map(x=>x.score);
+ return el("div",{className:"stats"},
+  el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
+  el("div",{className:"stat"},el("b",{text:String(st)}),el("span",{className:"mute",text:"working-day streak"})),
+  el("div",{className:"stat"},el("b",{text:String(longestStreak(S.P))}),el("span",{className:"mute",text:"longest streak"})),
+  el("div",{className:"stat"},el("b",{text:last7.length?Math.round(mean(last7))+"/100":"-"}),el("span",{className:"mute",text:"average, last 7 days"})));
+}
+async function renderToday(){
+ const box=$("v-today");
+ if(!S.todayLoaded){box.replaceChildren(el("p",{className:"mute",text:"Loading today's set…"}));await loadToday();if(S.view!=="today")return}
+ if(S.todayErr){S.todayErr=false;S.todayLoaded=false;box.replaceChildren(el("p",{text:"Could not load your set."}),el("button",{text:"Try again",onclick:()=>renderToday()}));return}
+ if(S.setDoc){
+  if(S.setDoc.status==="scoring"){renderScoring(box);if(!S.scoring&&!S.scoreErr)runScoring();return}
+  return renderSet(box);
+ }
+ if(S.gen&&S.gen.busy){
+  box.replaceChildren(todayHeader(),el("div",{className:"stage"},el("h2",{text:"Creating today's five scenarios"}),el("p",{className:"mute",text:"Five new client scenarios are being written from five domains ("+S.gen.done+" of 5 ready). This takes about a minute."}),el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(S.gen.done/5*100)+"%"}))));
+  return;
+ }
+ if(S.genErr){
+  box.replaceChildren(todayHeader(),el("div",{className:"stage"},el("p",{text:S.genErr}),el("button",{text:"Try again",onclick:()=>{S.genErr=null;startSet()}})));
+  return;
+ }
+ renderRest(box);
+}
+function renderRest(box){
+ const nodes=[todayHeader()];
+ if(eligible()){
+  const first=!S.P.setCount;
+  const btn=el("button",{text:"Generate today's 5 questions"});
+  btn.onclick=()=>{btn.disabled=true;startSet()};
+  nodes.push(el("div",{className:"stage"},el("h2",{text:first?"Ready for your first set":"Today's set"}),
+   el("p",{text:"Five new client scenarios from five business domains, for "+fmtD(todayStr())+". They are written when you press the button, which takes about a minute."}),btn));
+ }else{
+  nodes.push(el("div",{className:"verdict"},el("p",{style:"margin:0"},el("b",{text:S.P.lastSubmitDate===todayStr()?"You have submitted today's set. ":(isWeekday()?"":"It is the weekend. ")}),document.createTextNode(nextUnlockText()))));
+ }
+ nodes.push(el("div",{className:"stage"},el("h2",{text:"Your streak"}),streakCalendar(S.P)));
+ if(S.lastDoc)nodes.push(resultView(S.lastDoc));
+ box.replaceChildren(...nodes);
+}
+function setComplete(d){return d.scenarios.every(sc=>{const a=d.answers[sc.id]||{};return a.skip||FIELDS.every(([k])=>(a[k]||"").trim())})}
+function scStatus(d,sc){
+ const a=d.answers[sc.id]||{};
+ if(a.skip)return["Marked unanswered","wait"];
+ const n=FIELDS.filter(([k])=>(a[k]||"").trim()).length;
+ if(n===4)return["Ready","ok"];
+ if(n>0)return["In progress ("+n+" of 4)","wait"];
+ return["Not started",""];
+}
+let daySaveT=null;
+function saveDaySoon(){clearTimeout(daySaveT);daySaveT=setTimeout(()=>{if(S.setDoc&&S.setDoc.status==="open")saveDay(S.setDoc).catch(()=>{if(S.setView)S.setView.msg.textContent="Could not save your draft. Check your connection."})},1200)}
+function renderSet(box){
+ const d=S.setDoc;
+ if(!S.setView||S.setView.id!==d.id)S.setView=buildSetView(d);
+ box.replaceChildren(S.setView.root);
+ updateSetUI();
+}
+function buildSetView(d){
+ const v={id:d.id,cards:{}};
+ v.root=el("div");
+ v.head=el("div");
+ v.root.append(v.head);
+ const how=el("button",{className:"ghost small",text:"How to answer"});how.onclick=()=>{guideIdx=0;show("guide")};
+ v.root.append(el("p",null,how));
+ d.scenarios.forEach((sc,i)=>{
+  const c={ta:{}};
+  d.answers[sc.id]=d.answers[sc.id]||{};
+  const a=d.answers[sc.id];
+  c.root=el("div",{className:"stage"});
+  c.badge=el("span",{className:"badge"});
+  c.root.append(el("h2",null,document.createTextNode((i+1)+". "+sc.name+", "+sc.role),c.badge),
+   el("p",{className:"mute"},el("span",{className:"chip",text:sc.domain}),document.createTextNode("  "+sc.company)),
+   el("div",{className:"say",text:"\u201c"+sc.opening+"\u201d"}),
+   el("p",{style:"margin:10px 0 2px"},el("b",{text:"About the business"})),el("p",{className:"pre",text:sc.background}),
+   el("p",{style:"margin:10px 0 2px"},el("b",{text:"How the business works today (as the client describes it)"})),el("p",{className:"pre",text:sc.workflow}));
+  const det=el("details"),ul=el("ul");
+  sc.facts.forEach(x=>ul.append(el("li",{text:x})));
+  det.append(el("summary",{text:"What you learned in the call (assume you asked)"}),ul,el("p",{className:"mute",text:"Not everything here is the right focus. Part of the exercise is deciding what matters."}));
+  c.root.append(det);
+  FIELDS.forEach(([k,label,hint,rows])=>{
+   const ta=el("textarea",{className:"ans",rows,placeholder:hint,value:a[k]||""});
+   ta.addEventListener("input",()=>{d.answers[sc.id][k]=ta.value;updateSetUI();saveDaySoon()});
+   c.ta[k]=ta;
+   c.root.append(el("label",null,el("b",{text:label}),el("br"),ta));
+  });
+  c.skip=el("button",{className:"ghost small"});
+  c.skip.onclick=()=>{d.answers[sc.id].skip=!d.answers[sc.id].skip;updateSetUI();saveDaySoon()};
+  c.root.append(c.skip);
+  v.cards[sc.id]=c;v.root.append(c.root);
+ });
+ v.bar=el("div",{className:"submitbar"});
+ v.count=el("span",{className:"mute"});
+ v.btn=el("button",{text:"Submit all five for feedback"});
+ v.btn.onclick=submitSet;
+ v.msg=el("span",{className:"mute",style:"margin-left:10px"});
+ v.bar.append(v.btn,el("span",{style:"margin-left:10px"},v.count),el("div",null,v.msg));
+ v.root.append(v.bar);
+ return v;
+}
+function updateSetUI(){
+ const d=S.setDoc,v=S.setView;if(!d||!v||v.id!==d.id)return;
+ const created=d.createdDate===todayStr()?"today":"from "+fmtD(d.createdDate);
+ v.head.replaceChildren(todayHeader(),el("h2",{style:"margin-top:8px",text:"Your set "+created}),el("p",{className:"mute",text:d.createdDate===todayStr()?"Answer all five, or mark any you cannot answer as unanswered. Then submit to get your feedback.":"This set has been waiting for you. If you submit it today, it counts for today."}));
+ let ready=0;
+ d.scenarios.forEach(sc=>{
+  const c=v.cards[sc.id],a=d.answers[sc.id]||{};
+  const [t,cls]=scStatus(d,sc);
+  c.badge.textContent=t;c.badge.className="badge "+cls;
+  FIELDS.forEach(([k])=>{c.ta[k].disabled=!!a.skip||S.submitting});
+  c.skip.textContent=a.skip?"Undo: I want to answer this":"Mark as unanswered";
+  c.skip.disabled=S.submitting;
+  if(a.skip||FIELDS.every(([k])=>(a[k]||"").trim()))ready++;
+ });
+ v.count.textContent=ready+" of 5 ready";
+ v.btn.disabled=ready<5||S.submitting;
+ v.btn.textContent=S.submitting?"Saving…":"Submit all five for feedback";
+}
+async function submitSet(){
+ const d=S.setDoc,v=S.setView;
+ if(!d||S.submitting||!setComplete(d))return;
+ S.submitting=true;updateSetUI();clearTimeout(daySaveT);
+ d.status="scoring";d.submittedAt=Date.now();d.countedDate=todayStr();d.feedback=d.feedback||{};
+ try{await saveDay(d)}catch(e){d.status="open";S.submitting=false;updateSetUI();v.msg.textContent="Could not submit. Check your connection and try again.";return}
+ S.submitting=false;S.scoreErr=null;S.setView=null;
+ renderToday();
+}
+function renderScoring(box){
+ const d=S.setDoc,n=Object.keys(d.feedback||{}).length;
+ const nodes=[el("h2",{style:"margin-top:8px",text:"Scoring your answers"}),el("div",{className:"stage"},
+  el("p",{text:S.scoreErr?S.scoreErr:"Your five answers are being scored ("+n+" of 5 done). Keep this page open. If you close it, scoring picks up where it stopped next time you open the page."}),
+  el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(n/5*100)+"%"})))];
+ if(S.scoreErr&&!S.scoring)nodes[1].append(el("p",null,el("button",{text:"Try again",onclick:()=>{S.scoreErr=null;runScoring()}})));
+ box.replaceChildren(...nodes);
+}
+async function generateFeedback(sample,sc,ans){
+ const skipped=!!ans.skip;
+ const r=(await sample.feedback(sc,ans))||{};
+ const arr=a=>Array.isArray(a)?a.slice(0,3).map(x=>String(x).slice(0,600)):[];
+ const base={sid:sc.id,domain:sc.domain,skipped,t:Date.now(),reference:String(r.reference||"").slice(0,2500),next:String(r.next||"").slice(0,600),domainNote:String(r.domainNote||"").slice(0,700)};
+ if(skipped)return Object.assign(base,{scores:null,total:null,strengths:[],improve:[]});
+ const clamp=x=>Math.max(0,Math.min(4,Math.round(Number(x)||0)));
+ const s=r.scores||{};
+ const sc4={q:clamp(s.q),w:clamp(s.w),p:clamp(s.p),f:clamp(s.f)};
+ return Object.assign(base,{scores:sc4,total:Math.round((sc4.q+sc4.w+sc4.p+sc4.f)/16*100),strengths:arr(r.strengths),improve:arr(r.improve)});
+}
+async function runScoring(){
+ const d=S.setDoc;
+ if(!d||S.scoring)return;
+ S.scoring=true;S.scoreErr=null;
+ try{
+  const sample=await getSample();
+  if(!sample)throw {code:"not_granted"};
+  d.feedback=d.feedback||{};
+  const todo=d.scenarios.filter(sc=>!d.feedback[sc.id]);
+  const res=await pool(todo,3,async sc=>{
+   const f=await retry1(()=>generateFeedback(sample,sc,d.answers[sc.id]||{}));
+   d.feedback[sc.id]=f;
+   if(S.view==="today")renderScoring($("v-today"));
+   return f;
+  });
+  await saveDay(d).catch(()=>{});
+  const bad=res.find(r=>!r.ok);
+  if(bad)throw bad.e;
+  await finalizeSet(d);
+ }catch(e){S.scoreErr=((e&&e.code)?sampleMsg(e):"Scoring did not finish.")+" Your answers are saved, and the scores already done are kept."}
+ S.scoring=false;
+ if(S.view==="today")renderToday();
+}
+async function finalizeSet(d){
+ const fbs=d.scenarios.map(sc=>d.feedback[sc.id]);
+ const answered=fbs.filter(f=>!f.skipped);
+ d.dayScore=answered.length?Math.round(mean(answered.map(f=>f.total))):null;
+ d.answeredCount=answered.length;d.skippedCount=fbs.length-answered.length;
+ d.status="done";
+ await saveDay(d);
+ await saveP(p=>{
+  p.lastSetId=d.id;p.lastSubmitDate=d.countedDate;p.activeSetId=null;
+  p.lastDomains=d.scenarios.map(s=>s.domain);
+  p.days=(p.days||[]).concat([{date:d.countedDate,setId:d.id,score:d.dayScore,answered:d.answeredCount,skipped:d.skippedCount}]).slice(-400);
+  p.domains=p.domains||{};
+  d.scenarios.forEach(sc=>{
+   const f=d.feedback[sc.id];
+   const m=p.domains[sc.domain]=p.domains[sc.domain]||{n:0,sum:0,q:0,w:0,p:0,f:0,skipped:0,notes:[]};
+   if(f.skipped)m.skipped=(m.skipped||0)+1;
+   else{m.n++;m.sum+=f.total;["q","w","p","f"].forEach(k=>m[k]+=f.scores[k])}
+   m.last=d.countedDate;
+   if(f.domainNote)m.notes=[f.domainNote].concat(m.notes||[]).slice(0,3);
+  });
+ });
+ S.lastDoc=d;S.setDoc=null;S.setView=null;
+}
+function fbNode(f){
+ const box=el("div",{className:"fb"});
+ if(f.skipped){
+  box.append(el("p",null,el("b",{text:"Marked unanswered. "}),el("span",{className:"mute",text:"Not scored. Here is how to approach it."})));
+ }else{
+  box.append(el("p",null,el("b",{text:"Feedback: "+f.total+"/100"})));
+  CRIT.forEach(([k,n])=>{
+   const v=(f.scores&&f.scores[k])||0,r=el("div",{className:"row"});
+   const bar=el("i");bar.style.width=(v/4*100)+"%";bar.style.background=level(v/4*100).c;
+   r.append(el("div",{className:"n",text:n}),el("div",{className:"b"},bar),el("div",{className:"v",text:v+" / 4"}));box.append(r);
+  });
+ }
+ const list=(t,a)=>{if(a&&a.length)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:t})),el("ul",null,a.map(x=>el("li",{text:x}))))};
+ list("What you did well",f.strengths);list("What to improve",f.improve);
+ if(f.reference)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:"Reference pain calculation"})),el("p",{className:"pre",text:f.reference}));
+ if(f.domainNote)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:"Domain knowledge: "+(f.domain||"")})),el("p",{text:f.domainNote}));
+ if(f.next)box.append(el("p",null,el("b",{text:"Next step: "}),document.createTextNode(f.next)));
+ return box;
+}
+function resultView(d){
+ const wrap=el("div");
+ const sc=typeof d.dayScore==="number"?d.dayScore:null;
+ wrap.append(el("h2",{style:"margin-top:18px",text:"Your result for "+fmtD(d.countedDate||d.createdDate)}),
+  el("div",{className:"verdict"},el("p",null,el("b",{text:sc===null?"No scored answers in this set.":"Day score: "+sc+"/100"})),el("p",{className:"mute",style:"margin:0",text:(d.answeredCount||0)+" answered, "+(d.skippedCount||0)+" marked unanswered. Saved to your progress."})));
+ d.scenarios.forEach((s,i)=>{
+  const f=d.feedback&&d.feedback[s.id];if(!f)return;
+  const card=el("div",{className:"stage"});
+  card.append(el("h2",null,document.createTextNode((i+1)+". "+s.name+", "+s.role),el("span",{className:"badge "+(f.skipped?"wait":"ok"),text:f.skipped?"Unanswered":f.total+"/100"})),
+   el("p",{className:"mute"},el("span",{className:"chip",text:s.domain}),document.createTextNode("  "+s.company)),
+   el("div",{className:"say",text:"\u201c"+s.opening+"\u201d"}));
+  const a=(d.answers&&d.answers[s.id])||{};
+  if(!f.skipped){const det=el("details");det.append(el("summary",{text:"Your answer"}),...FIELDS.map(([k,l])=>el("div",null,el("p",{style:"margin:8px 0 2px"},el("b",{text:l})),el("p",{className:"pre",text:a[k]||""}))));card.append(det)}
+  card.append(fbNode(f));
+  wrap.append(card);
+ });
+ return wrap;
+}
+
+/* ---------- progress ---------- */
+function lineSvg(att){
+ const W=640,H=260,L=36,R=12,T=12,B=30,n=att.length;
+ const X=i=>n===1?L+(W-L-R)/2:L+(W-L-R)*i/(n-1);
+ const Y=p=>T+(H-T-B)*(1-p/100);
+ let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Overall and per-stage scores over time">`;
+ [0,35,65,100].forEach(p=>{s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"${p===65?' stroke-dasharray="4 3"':''}/><text x="${L-6}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${p}</text>`});
+ const line=(vals,col,w,op)=>{
+  const pts=vals.map((v,i)=>X(i)+","+Y(v)).join(" ");
+  let o=n>1?`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${op}" stroke-linejoin="round"/>`:"";
+  vals.forEach((v,i)=>{o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${w>2?4:2.5}" fill="${col}" fill-opacity="${op}"/>`});
+  return o;
+ };
+ STAGES.forEach((_,k)=>{s+=line(att.map(a=>a.s[k]),COLS[k],1.5,.75)});
+ s+=line(att.map(a=>a.o),"var(--ink)",3,1);
+ s+=`<text x="${X(0)}" y="${H-8}" text-anchor="${n===1?"middle":"start"}" font-size="11" fill="var(--mute)">${fmtDate(att[0].t)}</text>`;
+ if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtDate(att[n-1].t)}</text>`;
+ return s+"</svg>";
+}
+function legend(){
+ const d=el("div",{className:"legend"});
+ const add=(c,t)=>{const s=el("span");s.append(el("i",{style:"background:"+c}),document.createTextNode(t));d.append(s)};
+ add("var(--ink)","Overall");STAGES.forEach((st,k)=>add(COLS[k],st.short));return d;
+}
+function dayBars(days){
+ const W=640,H=200,L=34,R=10,T=10,B=26,n=days.length;
+ const bw=Math.min(28,(W-L-R)/n-4);
+ const X=i=>L+(W-L-R)*(i+.5)/n;
+ const Y=p=>T+(H-T-B)*(1-p/100);
+ let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Daily practice scores">`;
+ [0,50,100].forEach(p=>{s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${p}</text>`});
+ days.forEach((d,i)=>{
+  if(typeof d.score!=="number")return;
+  s+=`<rect x="${X(i)-bw/2}" y="${Y(d.score)}" width="${bw}" height="${Y(0)-Y(d.score)}" rx="3" fill="${level(d.score).c}"/>`;
+ });
+ s+=`<text x="${X(0)}" y="${H-8}" text-anchor="start" font-size="11" fill="var(--mute)">${fmtD(days[0].date)}</text>`;
+ if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(days[n-1].date)}</text>`;
+ return s+"</svg>";
+}
+function renderProgress(){
+ const box=$("v-progress"),P=S.P;
+ const wrap=el("div");
+ const days=(P.days||[]).slice();
+ const scored=days.filter(x=>typeof x.score==="number");
+ wrap.append(el("h2",{style:"margin-top:8px",text:"Daily practice"}),
+  el("div",{className:"stats"},
+   el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
+   el("div",{className:"stat"},el("b",{text:String(streakOf(P))}),el("span",{className:"mute",text:"working-day streak"})),
+   el("div",{className:"stat"},el("b",{text:String(longestStreak(P))}),el("span",{className:"mute",text:"longest streak"})),
+   el("div",{className:"stat"},el("b",{text:scored.length?Math.round(mean(scored.map(x=>x.score)))+"/100":"-"}),el("span",{className:"mute",text:"average score"})),
+   el("div",{className:"stat"},el("b",{text:scored.length>1?(function(){const a=scored[scored.length-1].score-scored[0].score;return(a>0?"+":"")+a})():"-"}),el("span",{className:"mute",text:"change since first day"}))));
+ wrap.append(el("h3",{text:"Streak calendar"}),streakCalendar(P));
+ if(!days.length)wrap.append(el("p",{className:"mute",text:"Your daily scores appear here after you submit your first set."}));
+ else{
+  const recent=days.slice(-30).filter(x=>typeof x.score==="number");
+  if(recent.length){const ch=el("div");ch.innerHTML=dayBars(recent);wrap.append(ch,el("p",{className:"mute",text:"Last "+recent.length+" scored days. Days you did not submit are not counted."}))}
+  const tw=el("div",{className:"tblwrap"}),t=el("table"),hr=el("tr");
+  ["Counted for","Day score","Answered","Unanswered"].forEach(h=>hr.append(el("th",{text:h})));
+  t.append(el("thead",null,hr));const tb=el("tbody");
+  days.slice().reverse().forEach((d,i,arr)=>{
+   const older=arr[i+1],tr=el("tr");
+   tr.append(el("td",{text:fmtD(d.date)}));
+   if(typeof d.score==="number"){const c=pctCell(d.score);if(older&&typeof older.score==="number")c.append(delta(d.score,older.score));tr.append(c)}else tr.append(el("td",{className:"c",text:"-"}));
+   tr.append(el("td",{className:"c",text:String(d.answered)}),el("td",{className:"c",text:String(d.skipped)}));
+   tb.append(tr);
+  });
+  t.append(tb);tw.append(t);wrap.append(tw);
+ }
+ const att=(P.assessment&&P.assessment.attempts)||[];
+ wrap.append(el("h2",{style:"margin-top:28px",text:"Skills assessment"}));
+ if(att.length){
+  const first=att[0],last=att[att.length-1];
+  wrap.append(el("p",{text:att.length+" saved attempt"+(att.length>1?"s":"")+". Overall score: "+last.o+"%"+(att.length>1?" ("+(last.o-first.o>=0?"+":"")+(last.o-first.o)+" since your first attempt).":".")}));
+  const chart=el("div");chart.innerHTML=lineSvg(att);
+  wrap.append(legend(),chart,el("p",{className:"mute",text:"Dashed line = ready threshold (65%). Retake every month from the Assessment tab."}));
+  wrap.append(el("h3",{text:"Your latest report: what to work on"}),buildPlan(last.s,last.a),copyBox(()=>planText(last.s,last.o,last.a)));
+ }
+ box.replaceChildren(wrap);
+}
+
+/* ---------- domains ---------- */
+function renderDomains(){
+ const box=$("v-domains"),dm=S.P.domains||{};
+ const wrap=el("div");
+ wrap.append(el("h2",{style:"margin-top:8px",text:"Domain knowledge"}),el("p",{className:"mute",text:"Each scenario belongs to a business domain. This shows how well you handle each one. Scores are the average of your answered scenarios, and unanswered ones are counted separately."}));
+ const practiced=DOMAINS.filter(n=>dm[n]&&(dm[n].n>0||dm[n].skipped>0));
+ const rows=practiced.sort((a,b)=>((dm[a].n?dm[a].sum/dm[a].n:-1)-(dm[b].n?dm[b].sum/dm[b].n:-1)));
+ if(!rows.length)wrap.append(el("p",{text:"Nothing yet. Your domain scores appear after your first submitted set."}));
+ rows.forEach(n=>{
+  const m=dm[n],avg=m.n?Math.round(m.sum/m.n):null;
+  const card=el("div",{className:"stage"});
+  const l=avg===null?null:level(avg);
+  card.append(el("h2",null,document.createTextNode(n),el("span",{className:"badge",text:m.n+" answered"+(m.skipped?", "+m.skipped+" unanswered":"")})));
+  if(avg!==null){
+   const bar=el("i");bar.style.width=avg+"%";bar.style.background=l.c;
+   card.append(el("div",{className:"row"},el("div",{className:"n",text:"Average score"}),el("div",{className:"b"},bar),el("div",{className:"v",text:avg+"/100"})));
+   const ca=CRIT.map(([k,nm])=>({k,nm,v:m[k]/m.n}));
+   const weak=ca.slice().sort((a,b)=>a.v-b.v)[0];
+   card.append(el("p",{className:"mute",text:"Weakest area here: "+weak.nm.toLowerCase()+" ("+weak.v.toFixed(1)+" of 4). Last practiced "+fmtD(m.last)+"."}));
+  }else card.append(el("p",{className:"mute",text:"Only unanswered so far. Last seen "+fmtD(m.last)+"."}));
+  if(m.notes&&m.notes.length){const det=el("details");det.append(el("summary",{text:"What to know about this domain"}),el("ul",null,m.notes.map(x=>el("li",{text:x}))));card.append(det)}
+  wrap.append(card);
+ });
+ const rest=DOMAINS.filter(n=>!practiced.includes(n));
+ if(rest.length)wrap.append(el("h3",{text:"Not practiced yet ("+rest.length+")"}),el("p",{className:"mute",text:rest.join(", ")+". New sets favor domains you have not seen or score lowest in."}));
+ box.replaceChildren(wrap);
+}
+
+/* ---------- team (editors and owner only) ---------- */
+function watchTeam(){
+ if(S.teamUnsub||!S.canEdit)return;
+ try{S.teamUnsub=S.db.collection("people").onSnapshot(s=>{S.team=s.docs.map(d=>d.data()).filter(Boolean);if(S.view==="team")renderTeam()},()=>{S.team=[];S.teamErr=true;if(S.view==="team")renderTeam()})}catch(e){S.teamErr=true}
+}
+async function renderTeam(){
+ const box=$("v-team");
+ if(!S.canEdit){box.replaceChildren(el("p",{className:"mute",text:"The team overview is for the owner and editors."}));return}
+ if(!S.team){box.replaceChildren(el("p",{className:"mute",text:"Loading the team…"}));return}
+ const rows=S.team.filter(p=>p.uid);
+ if(!rows.length){box.replaceChildren(el("p",{text:"Nobody has saved results yet."}));return}
+ let ps={};try{ps=await S.user.profiles(rows.map(r=>r.uid))||{}}catch(e){}
+ const wrap=el("div");
+ wrap.append(el("h2",{style:"margin-top:8px",text:"Team"}),el("p",{className:"mute",text:"A summary per person. You see scores and domains, not their written answers."}));
+ const tw=el("div",{className:"tblwrap"}),t=el("table"),hr=el("tr");
+ ["Person","Assessment","Days done","Avg score","Streak","Last counted","Strongest domain","Weakest domain"].forEach(h=>hr.append(el("th",{text:h})));
+ t.append(el("thead",null,hr));const tb=el("tbody");
+ rows.forEach(p=>{
+  const tr=el("tr");
+  const nm=(ps[p.uid]&&ps[p.uid].name)||(p.uid===S.me?"You":"Teammate");
+  const att=(p.assessment&&p.assessment.attempts)||[];
+  const days=p.days||[];const sc=days.filter(x=>typeof x.score==="number").map(x=>x.score);
+  const dm=p.domains||{};
+  const ds=Object.keys(dm).filter(k=>dm[k].n>0).map(k=>({k,v:dm[k].sum/dm[k].n})).sort((a,b)=>b.v-a.v);
+  tr.append(el("td",{text:nm}));
+  tr.append(att.length?pctCell(att[att.length-1].o):el("td",{className:"c",text:"-"}));
+  tr.append(el("td",{className:"c",text:String(days.length)}));
+  tr.append(sc.length?pctCell(Math.round(mean(sc))):el("td",{className:"c",text:"-"}));
+  tr.append(el("td",{className:"c",text:String(streakOf(p))}));
+  tr.append(el("td",{text:p.lastSubmitDate?fmtD(p.lastSubmitDate):"-"}));
+  tr.append(el("td",{text:ds.length?ds[0].k+" ("+Math.round(ds[0].v)+")":"-"}),el("td",{text:ds.length>1?ds[ds.length-1].k+" ("+Math.round(ds[ds.length-1].v)+")":"-"}));
+  tb.append(tr);
+ });
+ t.append(tb);tw.append(t);wrap.append(tw);
+ box.replaceChildren(wrap);
+}
+
+(function(){
+ const hot=window.claude&&window.claude.hot;
+ if(hot&&hot.snapshot)hot.snapshot(()=>({a:state.a}));
+ const start=d=>{if(d&&d.a)state.a=d.a;boot()};
+ if(hot&&hot.ready)hot.ready(start);else start({});
+})();
