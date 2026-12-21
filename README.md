@@ -11,7 +11,7 @@ Static site on Netlify, sign-in and data on Supabase, scenario writing and scori
    - `SUPABASE_URL` (Project Settings > API > Project URL)
    - `SUPABASE_ANON_KEY` (the anon / publishable key; safe to be public)
    - optional `PROVIDER`: `gemini` (default) or `anthropic`
-   - for Gemini: `GEMINI_API_KEY` (from aistudio.google.com; keep it only here), optional `GEMINI_MODEL` (default `gemini-2.5-flash`)
+   - for Gemini: `GEMINI_API_KEY` (from aistudio.google.com; keep it only here), optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`)
    - for Anthropic: `ANTHROPIC_API_KEY` (from console.anthropic.com; keep it only here), optional `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`)
    - optional `DAILY_LIMIT` (default 40 AI calls per person per day)
 3. Deploy. Open the site, choose "Create account" with your own email.

@@ -7,7 +7,7 @@ const PROVIDER = (process.env.PROVIDER || "gemini").trim().toLowerCase();
 const KEY = PROVIDER === "anthropic" ? process.env.ANTHROPIC_API_KEY : PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : "";
 const MODEL = PROVIDER === "anthropic"
   ? process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"
-  : process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  : process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = parseInt(process.env.DAILY_LIMIT || "40", 10);
 const MAX_TOKENS = 1800;
 
@@ -138,8 +138,9 @@ function ask(prompt) {
     });
   }
   const gen = { maxOutputTokens: MAX_TOKENS, responseMimeType: "application/json" };
-  // Flash models think by default, which is slower and spends the output budget; turn it off.
-  if (/flash/.test(MODEL)) gen.thinkingConfig = { thinkingBudget: 0 };
+  // Gemini 2.x Flash thinks by default, which is slower and spends the output budget; turn it off.
+  // Gemini 3.x Flash-Lite already defaults to minimal thinking, so send nothing there.
+  if (/^gemini-2\.\d+-flash/.test(MODEL)) gen.thinkingConfig = { thinkingBudget: 0 };
   return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
     method: "POST",
     headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
