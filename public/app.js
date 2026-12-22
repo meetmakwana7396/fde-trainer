@@ -123,7 +123,7 @@ async function saveP(mut){
  await ref.set(cur);S.P=cur;return cur;
 }
 let dayQ=Promise.resolve();
-function saveDay(d){const snapshot=clone(d);dayQ=dayQ.then(()=>S.db.doc(dayPath(d.id)).set(snapshot));return dayQ}
+function saveDay(d){const snapshot=clone(d);dayQ=dayQ.catch(()=>{}).then(()=>S.db.doc(dayPath(d.id)).set(snapshot));return dayQ} // a failed save reaches its caller but does not block later ones
 
 /* ---------- boot and routing ---------- */
 function bootMsg(t){$("bootmsg").textContent=t;$("v-boot").hidden=false}
