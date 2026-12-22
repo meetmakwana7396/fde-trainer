@@ -129,6 +129,29 @@ async function saveP(mut){
 let dayQ=Promise.resolve();
 function saveDay(d){const snapshot=clone(d);dayQ=dayQ.catch(()=>{}).then(()=>S.db.doc(dayPath(d.id)).set(snapshot));return dayQ} // a failed save reaches its caller but does not block later ones
 
+/* ---------- progress card and side outline ---------- */
+const wide=matchMedia("(min-width:900px)");
+wide.addEventListener("change",()=>{$("outline").open=wide.matches});
+/* head: {label,count,segs:["done"|"on"|""]}; side: {title,items:[{text,note,done,on,go}]}. A view only draws while it is showing. */
+function chrome(view,head,side){
+ if(S.view!==view)return;
+ const h=$("headcard");h.hidden=!head;
+ if(head)h.replaceChildren(el("div",{className:"headrow"},el("span",{text:head.label}),el("span",{text:head.count})),el("div",{className:"segs",ariaHidden:"true"},head.segs.map(c=>el("i",{className:c}))));
+ const o=$("outline");
+ if(!side)o.hidden=true;
+ else{
+  if(o.hidden){o.hidden=false;o.open=wide.matches}
+  o.querySelector("summary").textContent=side.title;
+  o.querySelector("ol").replaceChildren(...side.items.map((it,i)=>el("li",null,el("button",{type:"button",className:(it.on?"on":"")+(it.done?" done":""),ariaCurrent:it.on?"step":"false",onclick:()=>{if(!wide.matches)o.open=false;it.go()}},
+   el("span",{className:"num",text:it.done?"\u2713":String(i+1)}),el("span",null,it.text,it.note?el("small",{text:it.note}):null)))));
+ }
+ $("layout").classList.toggle("withside",!!side);
+}
+/* segments and outline for a list of steps: finished ones are ticked, the first unfinished one is current */
+function steps(list){const cur=list.findIndex(x=>!x.done);return list.map((x,i)=>Object.assign(x,{on:i===cur}))}
+const segsOf=list=>list.map(x=>x.on?"on":x.done?"done":"");
+const goTo=node=>()=>node.scrollIntoView({behavior:"smooth",block:"start"});
+
 /* ---------- boot and routing ---------- */
 function bootMsg(t){$("bootmsg").textContent=t;$("v-boot").hidden=false}
 async function boot(){
@@ -158,21 +181,27 @@ function route(){
  if(!S.P.onboarded)return show("guide");
  show(location.hash==="#profile"?"profile":"today");
 }
+const ICONS={today:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',progress:'<path d="M4 20V4M4 20h16M8 15l3-4 3 2 5-6"/>',domains:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.500M17.500 14.500c2.200.800 3.500 2.700 3.500 5.500"/>'};
 function buildNav(){
  const nav=$("nav");
- const ready=assessed()&&!!S.P.onboarded,onProfile=S.view==="profile"||S.view==="assess";
+ const ready=assessed()&&!!S.P.onboarded&&S.view!=="assess"; // no menu mid-assessment, so answers are not lost by a stray tap
  renderAvatar();
- if(!ready||onProfile){nav.hidden=true;return} // the profile is its own page, without the tabs
+ nav.hidden=!ready;document.body.classList.toggle("hasnav",ready);
+ if(!ready)return;
  const tabs=[["today","Today"],["progress","Progress"],["domains","Domains"]];
  if(S.canEdit)tabs.push(["team","Team"]);
- nav.replaceChildren(...tabs.map(([k,n])=>{const b=el("button",{className:"tab"+(S.view===k?" on":""),text:n});b.onclick=()=>show(k);return b}));
- nav.hidden=false;
+ nav.replaceChildren(...tabs.map(([k,n])=>{
+  const b=el("button",{className:S.view===k?"on":"",ariaCurrent:S.view===k?"page":"false",onclick:()=>show(k)});
+  b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[k]+'</svg>';
+  b.append(n);return b;
+ }));
 }
 function show(v){
  S.view=v;S.historyDate=null;
  syncAddress(v);
  ["assess","guide","today","progress","domains","profile","team"].forEach(k=>$("v-"+k).hidden=(k!==v));
  buildNav();
+ chrome(v);
  if(v==="assess")startAssessment();
  if(v==="guide")renderGuide();
  if(v==="today")renderToday();
@@ -275,9 +304,9 @@ function build(){
 }
 function update(){
  const n=Object.keys(state.a).length;
- $("prog").textContent=n+" of "+total+" answered";
- $("fill").style.width=(n/total*100)+"%";
  $("go").disabled=n<total;
+ const list=steps(STAGES.map((st,si)=>{const got=st.qs.filter((_,qi)=>state.a[si+"_"+qi]!==undefined).length;return{text:st.short,note:got+" of "+st.qs.length+" answered",done:got===st.qs.length,go:goTo(form.children[si])}}));
+ chrome("assess",{label:"Skills assessment",count:n+" / "+total,segs:segsOf(list)},{title:"In this assessment",items:list});
 }
 function scores(){return STAGES.map((st,si)=>{let sum=0;st.qs.forEach((_,qi)=>sum+=state.a[si+"_"+qi]);return Math.round(sum/(st.qs.length*3)*100)})}
 function allAnswers(){const out=[];STAGES.forEach((st,si)=>st.qs.forEach((_,qi)=>out.push(state.a[si+"_"+qi])));return out}
@@ -438,7 +467,6 @@ let guideIdx=0;
 function renderGuide(){
  const box=$("v-guide");
  const g=GUIDE[guideIdx];
- const steps=el("div",{className:"steps"},GUIDE.map((_,i)=>el("i",{className:i<=guideIdx?"on":""})));
  const first=!S.P.onboarded;
  const back=el("button",{className:"ghost",text:"Back"});back.hidden=guideIdx===0;back.onclick=()=>{guideIdx--;renderGuide()};
  const last=guideIdx===GUIDE.length-1;
@@ -448,7 +476,9 @@ function renderGuide(){
   if(first){next.disabled=true;try{await saveP(p=>{p.onboarded=Date.now()})}catch(e){next.disabled=false;next.textContent="Could not save. Try again";return}}
   guideIdx=0;show("today");
  };
- box.replaceChildren(el("h2",{style:"margin-top:8px",text:"How to answer"}),steps,el("div",{className:"stage"},el("h2",{text:(guideIdx+1)+". "+g.t}),g.b()),el("div",{className:"btns"},back,next));
+ chrome("guide",{label:"How to answer",count:(guideIdx+1)+" / "+GUIDE.length,segs:GUIDE.map((_,i)=>i===guideIdx?"on":i<guideIdx?"done":"")},
+  {title:"In this guide",items:GUIDE.map((x,i)=>({text:x.t,on:i===guideIdx,done:i<guideIdx,go:()=>{guideIdx=i;renderGuide();window.scrollTo({top:0})}}))});
+ box.replaceChildren(el("div",{className:"stage"},el("h2",{text:(guideIdx+1)+". "+g.t}),g.b()),el("div",{className:"btns"},back,next));
 }
 
 /* ---------- daily scenarios ---------- */
@@ -576,6 +606,7 @@ async function renderToday(){
  const box=$("v-today");
  if(!S.todayLoaded){box.replaceChildren(el("p",{className:"mute",text:"Loading today's set…"}));await loadToday();if(S.view!=="today")return}
  if(S.todayErr){S.todayErr=false;S.todayLoaded=false;box.replaceChildren(el("p",{text:"Could not load your set."}),el("button",{text:"Try again",onclick:()=>renderToday()}));return}
+ chrome("today");
  if(S.setDoc){
   if(S.setDoc.status==="scoring"){renderScoring(box);if(!S.scoring&&!S.scoreErr)runScoring();return}
   return renderSet(box);
@@ -703,6 +734,8 @@ function updateSetUI(){
   if(a.skip||FIELDS.every(([k])=>(a[k]||"").trim()))ready++;
  });
  v.count.textContent=ready+" of "+d.scenarios.length+" ready";
+ const list=steps(d.scenarios.map(sc=>{const [t,cls]=scStatus(d,sc);const a=d.answers[sc.id]||{};return{text:sc.name,note:t,done:!!a.skip||cls==="ok",go:goTo(v.cards[sc.id].root)}}));
+ chrome("today",{label:d.offset?"Extra questions":"Your set",count:ready+" / "+d.scenarios.length+" ready",segs:segsOf(list)},{title:"In this set",items:list});
  v.btn.disabled=ready<d.scenarios.length||S.submitting;
  v.btn.textContent=S.submitting?"Saving…":"Submit for feedback";
 }
@@ -721,6 +754,7 @@ function renderScoring(box){
   el("p",{text:S.scoreErr?S.scoreErr:"Your answers are being scored ("+n+" of "+all+" done). Keep this page open. If you close it, scoring picks up where it stopped next time you open the page."}),
   el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(n/all*100)+"%"})))];
  if(S.scoreErr&&!S.scoring)nodes[1].append(el("p",null,el("button",{text:"Try again",onclick:()=>{S.scoreErr=null;runScoring()}})));
+ chrome("today",{label:"Scoring",count:n+" / "+all,segs:d.scenarios.map((_,i)=>i<n?"on":"")});
  box.replaceChildren(...nodes,...earlier());
 }
 async function generateFeedback(sample,sc,ans){
@@ -883,6 +917,7 @@ async function renderHistoryDay(){
  const back=el("button",{className:"ghost small",text:"Back to progress",onclick:()=>{S.historyDate=null;renderProgress()}});
  box.replaceChildren(back,el("p",{className:"mute",text:"Loading "+fmtD(date)+"…"}));
  window.scrollTo({top:0});
+ chrome("progress");
  let docs;
  try{
   const got=await Promise.all((e.setIds||[e.setId]).map(id=>S.db.doc(dayPath(id)).get()));
@@ -922,7 +957,8 @@ function renderProgress(){
   t.append(tb);tw.append(t);wrap.append(el("p",{className:"mute",text:"Select a date to see that day's answers and feedback."}),tw);
  }
  const att=(P.assessment&&P.assessment.attempts)||[];
- wrap.append(el("h2",{style:"margin-top:28px",text:"Skills assessment"}));
+ const assessHead=el("h2",{style:"margin-top:28px;scroll-margin-top:16px",text:"Skills assessment"});
+ wrap.append(assessHead);
  if(att.length){
   const first=att[0],last=att[att.length-1];
   wrap.append(el("p",{text:att.length+" saved attempt"+(att.length>1?"s":"")+". Overall score: "+last.o+"%"+(att.length>1?" ("+(last.o-first.o>=0?"+":"")+(last.o-first.o)+" since your first attempt).":".")}));
@@ -931,6 +967,9 @@ function renderProgress(){
   wrap.append(el("h3",{text:"Your latest report: what to work on"}),buildPlan(last.s,last.a),copyBox(()=>planText(last.s,last.o,last.a)));
  }
  box.replaceChildren(wrap);
+ const parts=[["Daily practice",wrap.firstChild],["Skills assessment",assessHead]],work=[...wrap.querySelectorAll("h3")].pop();
+ if(att.length&&work){work.style.scrollMarginTop="16px";parts.push(["What to work on",work])}
+ chrome("progress",null,{title:"On this page",items:parts.map(([text,node])=>({text,go:goTo(node)}))});
 }
 
 /* ---------- profile ---------- */

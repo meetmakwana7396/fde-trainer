@@ -21,8 +21,8 @@
       box.innerHTML =
         '<h2>Sign in</h2>' +
         '<p class="mute">Use your email and a password. New here? Choose "Create account".</p>' +
-        '<label><b>Email</b><br><input id="authEmail" type="email" autocomplete="email" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
-        '<label><b>Password</b><br><input id="authPass" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
+        '<label><b>Email</b><br><input id="authEmail" type="email" autocomplete="email" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink)"></label>' +
+        '<label><b>Password</b><br><input id="authPass" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink)"></label>' +
         '<div class="btns" style="margin-top:4px"><button id="authIn">Sign in</button><button id="authUp" class="ghost">Create account</button></div>' +
         '<p style="margin:12px 0 0"><button id="authForgot" class="ghost small">Forgot password?</button></p>' +
         '<p class="mute" id="authMsg" style="margin-top:12px"></p>';
@@ -71,7 +71,7 @@
     box.style.maxWidth = "420px";
     box.innerHTML =
       '<h2>Choose a new password</h2>' +
-      '<label><b>New password</b><br><input id="newPass" type="password" autocomplete="new-password" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
+      '<label><b>New password</b><br><input id="newPass" type="password" autocomplete="new-password" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink)"></label>' +
       '<div class="btns" style="margin-top:4px"><button id="newPassSave">Save password</button></div>' +
       '<p class="mute" id="newPassMsg" style="margin-top:12px"></p>';
     var boot = document.getElementById("v-boot");
