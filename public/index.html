@@ -66,6 +66,12 @@ td.c{text-align:center}
 textarea.ans{width:100%;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;margin:4px 0 12px;resize:vertical}
 textarea.ans:disabled{opacity:.5}
 details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:600}
+.acc{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--card)}
+.acc>summary{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;color:var(--ink);list-style:none}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::after{content:"+";color:var(--acc);font-weight:700}
+.acc[open]>summary::after{content:"\2212"}
+.accbody{padding:0 14px 6px}.accbody h3:first-child{margin-top:0}
 .fb{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--bg)}
 .pre{white-space:pre-wrap}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}

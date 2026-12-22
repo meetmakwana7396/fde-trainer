@@ -641,7 +641,10 @@ async function generateFeedback(sample,sc,ans){
  const skipped=!!ans.skip;
  const r=(await sample.feedback(sc,ans))||{};
  const arr=a=>Array.isArray(a)?a.slice(0,3).map(x=>String(x).slice(0,600)):[];
- const base={sid:sc.id,domain:sc.domain,skipped,t:Date.now(),reference:String(r.reference||"").slice(0,2500),next:String(r.next||"").slice(0,600),domainNote:String(r.domainNote||"").slice(0,700)};
+ const txt=x=>(Array.isArray(x)?x.map(String).join("\n"):typeof x==="string"?x:"").trim().slice(0,3000);
+ const m=r.model||{},model={q:txt(m.q),w:txt(m.w),p:txt(m.p),f:txt(m.f)};
+ if(FIELDS.some(([k])=>!model[k]))throw Object.assign(new Error("no model answer"),{code:"invalid_json"});
+ const base={sid:sc.id,domain:sc.domain,skipped,t:Date.now(),model,next:String(r.next||"").slice(0,600),domainNote:String(r.domainNote||"").slice(0,700)};
  if(skipped)return Object.assign(base,{scores:null,total:null,strengths:[],improve:[]});
  const clamp=x=>Math.max(0,Math.min(4,Math.round(Number(x)||0)));
  const s=r.scores||{};
@@ -704,6 +707,7 @@ async function finalizeSet(d){
  });
  S.lastDocs=S.lastDocs.length&&S.lastDocs[0].countedDate===d.countedDate?S.lastDocs.concat(d):[d];S.setDoc=null;S.setView=null;
 }
+function acc(title,open,...kids){return el("details",{className:"acc",open:!!open},el("summary",{text:title}),el("div",{className:"accbody"},...kids))}
 function fbNode(f){
  const box=el("div",{className:"fb"});
  if(f.skipped){
@@ -716,11 +720,12 @@ function fbNode(f){
    r.append(el("div",{className:"n",text:n}),el("div",{className:"b"},bar),el("div",{className:"v",text:v+" / 4"}));box.append(r);
   });
  }
- const list=(t,a)=>{if(a&&a.length)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:t})),el("ul",null,a.map(x=>el("li",{text:x}))))};
- list("What you did well",f.strengths);list("What to improve",f.improve);
- if(f.reference)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:"Reference pain calculation"})),el("p",{className:"pre",text:f.reference}));
- if(f.domainNote)box.append(el("p",{style:"margin:10px 0 2px"},el("b",{text:"Domain knowledge: "+(f.domain||"")})),el("p",{text:f.domainNote}));
- if(f.next)box.append(el("p",null,el("b",{text:"Next step: "}),document.createTextNode(f.next)));
+ const list=(t,a,open)=>{if(a&&a.length)box.append(acc(t,open,el("ul",null,a.map(x=>el("li",{text:x})))))};
+ list("What you did well",f.strengths);list("What to improve",f.improve,true);
+ if(f.model)box.append(acc("Model answer (full marks)",f.skipped,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:f.model[k]})]).flat()));
+ if(f.reference)box.append(acc("Reference pain calculation",f.skipped,el("p",{className:"pre",text:f.reference}))); // feedback saved before model answers existed
+ if(f.domainNote)box.append(acc("Domain knowledge: "+(f.domain||""),false,el("p",{text:f.domainNote})));
+ if(f.next)box.append(acc("Next step",false,el("p",{text:f.next})));
  return box;
 }
 function resultView(docs){
@@ -737,9 +742,9 @@ function resultView(docs){
   card.append(el("h2",null,document.createTextNode(no+". "+s.name+", "+s.role),el("span",{className:"badge "+(f.skipped?"wait":"ok"),text:f.skipped?"Unanswered":f.total+"/100"})),
    el("p",{className:"mute"},el("span",{className:"chip",text:s.domain}),document.createTextNode("  "+s.company)),
    el("div",{className:"say",text:"\u201c"+s.opening+"\u201d"}));
-  card.append(el("details",null,el("summary",{text:"Full scenario"}),el("p",{className:"pre",text:s.background}),el("p",{className:"pre",text:s.workflow}),el("ul",null,s.facts.map(x=>el("li",{text:x})))));
+  card.append(acc("Full scenario",false,el("p",{className:"pre",text:s.background}),el("p",{className:"pre",text:s.workflow}),el("ul",null,s.facts.map(x=>el("li",{text:x})))));
   const a=(d.answers&&d.answers[s.id])||{};
-  if(!f.skipped){const det=el("details");det.append(el("summary",{text:"Your answer"}),...FIELDS.map(([k,l])=>el("div",null,el("p",{style:"margin:8px 0 2px"},el("b",{text:l})),el("p",{className:"pre",text:a[k]||""}))));card.append(det)}
+  if(!f.skipped){card.append(acc("Your answer",false,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:a[k]||""})]).flat()))}
   card.append(fbNode(f));
   wrap.append(card);
  }));

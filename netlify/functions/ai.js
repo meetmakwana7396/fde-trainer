@@ -9,7 +9,7 @@ const MODEL = PROVIDER === "anthropic"
   ? process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"
   : process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = parseInt(process.env.DAILY_LIMIT || "40", 10);
-const MAX_TOKENS = 1800;
+const MAX_TOKENS = { scenario: 1800, feedback: 3500 }; // feedback includes a full model answer
 
 const DOMAINS = ["Hospital billing and insurance claims", "Retail chain inventory", "University admissions", "Construction project billing", "Motor insurance claims", "Road freight and logistics", "Manufacturing finance and month-end close", "SaaS customer support", "IT staffing and recruitment", "Hotels and restaurants", "Bank loan operations", "Telecom field service", "Agri-trade and mandi supply", "E-commerce returns", "Pharma distribution", "Property management", "Legal and compliance services", "Electricity and utility billing", "Media and content operations", "Government service delivery"];
 
@@ -18,6 +18,14 @@ q (discovery questions): 0 = leading or solution-first questions; 2 = mostly ope
 w (workflow map): 0 = no steps; 2 = steps listed without times or without finding the leak; 4 = numbered steps with minutes, the time or money leak clearly identified, and consistent with the given facts.
 p (pain number): 0 = no number; 2 = a number with weak or hidden assumptions; 4 = correct formula (hours or cost x frequency x people x rate, or revenue at risk) using the given facts correctly, assumptions labeled as given or assumed, a monthly and annual figure, arithmetic correct.
 f (focus and phase 1): 0 = builds everything; 2 = picks one problem but no baseline or metric; 4 = one problem with a reason tied to impact and feasibility, a phase 1 scope, and a success metric with a baseline and a target.`;
+
+const MODEL_ANSWER = `"model" is the answer that would score 4 on every criterion for THIS scenario, written as the learner should have written it. Each value is one plain-text string (no markdown), with \\n between lines:
+q: 10 numbered open questions about specific past events, covering workflow, frequency, cost of errors, who is affected, what was tried, and the budget or decision process.
+w: numbered steps with minutes, each time labeled (given) or (assumed), and the one leaking step marked LEAK.
+p: the formula with every input labeled (given) or (assumed), then the monthly and the annual figure. Check the arithmetic.
+f: the one problem to solve first and why, the phase 1 scope, a success metric with a baseline and a target, and which fact is the distraction.
+Use only the given facts; label anything else as assumed. Keep it concise.`;
+const MODEL_SHAPE = `"model":{"q":"...","w":"...","p":"...","f":"..."}`;
 
 const json = (status, body) => ({ statusCode: status, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const str = (x, n) => (typeof x === "string" ? x.slice(0, n) : "");
@@ -49,7 +57,8 @@ ${sc.facts.map((x) => "- " + x).join("\n")}
   if (skipped) {
     return head + `
 The learner marked this scenario as unanswered. Do not score it. Teach instead.
-Return ONLY JSON: {"reference":"your own worked pain calculation from the facts in plain text: the formula, then monthly and annual figures, and which fact is the distraction","next":"one concrete tip for approaching a scenario like this next time","domainNote":"2 or 3 sentences of domain knowledge: how this kind of business makes money and the usual places it leaks time or cash"}`;
+${MODEL_ANSWER}
+Return ONLY JSON: {${MODEL_SHAPE},"next":"one concrete tip for approaching a scenario like this next time","domainNote":"2 or 3 sentences of domain knowledge: how this kind of business makes money and the usual places it leaks time or cash"}`;
   }
   return head + `
 <answer_q>${ans.q}</answer_q>
@@ -59,8 +68,9 @@ Return ONLY JSON: {"reference":"your own worked pain calculation from the facts 
 
 ${RUBRIC}
 Be honest and specific; do not inflate scores. Quote or point to what they actually wrote.
+${MODEL_ANSWER}
 Return ONLY JSON:
-{"scores":{"q":0,"w":0,"p":0,"f":0},"strengths":["1-3 short sentences"],"improve":["1-3 short sentences, each saying what to do differently next time"],"reference":"your own worked pain calculation from the scenario facts in plain text: the formula, then monthly and annual figures","next":"one concrete action for the next scenario","domainNote":"2 or 3 sentences of domain knowledge the learner should take from this scenario: how this kind of business makes money, its usual leaks and terms, and any domain misunderstanding visible in their answer"}`;
+{"scores":{"q":0,"w":0,"p":0,"f":0},"strengths":["1-3 short sentences"],"improve":["1-3 short sentences, each saying what to do differently next time"],${MODEL_SHAPE},"next":"one concrete action for the next scenario","domainNote":"2 or 3 sentences of domain knowledge the learner should take from this scenario: how this kind of business makes money, its usual leaks and terms, and any domain misunderstanding visible in their answer"}`;
 }
 
 function parseJson(text) {
@@ -116,7 +126,7 @@ exports.handler = async (event) => {
 
   // 4. ask the AI provider
   try {
-    const r = await ask(prompt);
+    const r = await ask(prompt, MAX_TOKENS[body.action]);
     if (r.status === 429) return json(429, { error: "Busy, try again" });
     if (!r.ok) {
       console.error(PROVIDER + " error " + r.status + ": " + (await r.text()).slice(0, 500));
@@ -129,15 +139,15 @@ exports.handler = async (event) => {
   }
 };
 
-function ask(prompt) {
+function ask(prompt, maxTokens) {
   if (PROVIDER === "anthropic") {
     return fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, messages: [{ role: "user", content: prompt }] })
+      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] })
     });
   }
-  const gen = { maxOutputTokens: MAX_TOKENS, responseMimeType: "application/json" };
+  const gen = { maxOutputTokens: maxTokens, responseMimeType: "application/json" };
   // Gemini 2.x Flash thinks by default, which is slower and spends the output budget; turn it off.
   // Gemini 3.x Flash-Lite already defaults to minimal thinking, so send nothing there.
   if (/^gemini-2\.\d+-flash/.test(MODEL)) gen.thinkingConfig = { thinkingBudget: 0 };
