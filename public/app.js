@@ -100,17 +100,21 @@ function level(p){
 function pctCell(p){const td=el("td",{className:"c",text:p+"%"});td.style.color=level(p).c;td.style.fontWeight="600";return td}
 function delta(a,b){const d=a-b;const s=el("span",{className:"d",text:(d>0?"+":"")+d});s.style.color=d>0?"var(--ok)":d<0?"var(--bad)":"var(--mute)";return s}
 async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;try{out[k]={ok:true,v:await fn(items[k],k)}}catch(e){out[k]={ok:false,e}}}}));return out}
-async function retry1(fn){try{return await fn()}catch(e){const c=e&&e.code;if(c==="not_granted"||c==="sampling_disabled"||c==="not_declared"||c==="cancelled"||c==="capability_disabled")throw e;await new Promise(r=>setTimeout(r,2500));return await fn()}}
+async function retry1(fn){try{return await fn()}catch(e){const c=e&&e.code;if(c==="daily_limit"||c==="bad_key"||c==="own_limit"||c==="session_expired"||c==="not_granted"||c==="sampling_disabled"||c==="not_declared"||c==="cancelled"||c==="capability_disabled")throw e;await new Promise(r=>setTimeout(r,2500));return await fn()}}
 let samplePromise=null;
 function getSample(){if(!samplePromise)samplePromise=claude.use("sample");return samplePromise}
 function sampleMsg(e){const c=e&&e.code;
  if(c==="not_granted")return "Scoring and scenario writing are unavailable right now. Try again later.";
- if(c==="rate_limited")return "You have reached today's limit for scenario writing and scoring, or there were too many requests. Try again tomorrow or in a few minutes.";
+ if(c==="daily_limit")return "You have reached today's limit for scenario writing and scoring. Try again tomorrow, or add your own Gemini key in your profile, on the API key tab.";
+ if(c==="bad_key")return "Gemini rejected your API key. Check or remove it in your profile, on the API key tab.";
+ if(c==="own_limit")return "Your Gemini key has hit its limit. Wait a little, or remove it in your profile to use the shared service.";
+ if(c==="busy")return "The AI service is busy right now. Try again in a minute.";
+ if(c==="session_expired")return "Your sign-in has expired. Reload the page and sign in again.";
  if(c==="sampling_disabled")return "The scoring service is not available for your account.";
  return "The scoring service did not answer. Try again in a moment."}
 
 /* ---------- state ---------- */
-const S={db:null,user:null,me:null,owner:false,canEdit:false,name:"",P:null,view:"",setDoc:null,lastDocs:[],todayLoaded:false,gen:null,genErr:null,scoring:false,scoreErr:null,submitting:false,setView:null,historyDate:null,team:null,teamUnsub:null,progressSet:false};
+const S={db:null,user:null,me:null,owner:false,canEdit:false,name:"",P:null,view:"",setDoc:null,lastDocs:[],todayLoaded:false,gen:null,genErr:null,scoring:false,scoreErr:null,spare:[],submitting:false,setView:null,historyDate:null,profileTab:"details",team:null,teamUnsub:null,progressSet:false};
 const state={a:{}};
 const dayPath=id=>"people/"+S.me+"/days/"+id;
 
@@ -133,7 +137,7 @@ async function boot(){
  try{S.me=await S.user.id()}catch(e){S.me=null}
  if(!S.me){$("who").textContent="Not signed in.";bootMsg("Sign in to use this app.");return}
  try{S.owner=await S.user.isOwner();S.canEdit=await S.user.canEdit();const m=await S.user.me();S.name=(m&&m.name)||""}catch(e){}
- $("who").textContent="Signed in"+(S.name?" as "+S.name:"")+". Your answers and scores are private to you. The owner sees a summary on the Team tab.";
+ renderAvatar();
  let timer=setTimeout(()=>bootMsg("Still connecting to your saved data…"),8000);
  try{
   const snap=await S.db.doc("people/"+S.me).get();
@@ -144,6 +148,7 @@ async function boot(){
   }
  }catch(e){clearTimeout(timer);bootMsg("Could not load your data. Check your connection and reload.");return}
  clearTimeout(timer);
+ renderAvatar();
  $("v-boot").hidden=true;
  route();
 }
@@ -151,28 +156,71 @@ function assessed(){return !!(S.P&&S.P.assessment&&S.P.assessment.attempts&&S.P.
 function route(){
  if(!assessed())return show("assess");
  if(!S.P.onboarded)return show("guide");
- show("today");
+ show(location.hash==="#profile"?"profile":"today");
 }
 function buildNav(){
  const nav=$("nav");
- if(!assessed()||!S.P.onboarded){nav.hidden=true;return}
- const tabs=[["today","Today"],["progress","Progress"],["domains","Domains"],["assess","Assessment"]];
+ const ready=assessed()&&!!S.P.onboarded,onProfile=S.view==="profile"||S.view==="assess";
+ renderAvatar();
+ if(!ready||onProfile){nav.hidden=true;return} // the profile is its own page, without the tabs
+ const tabs=[["today","Today"],["progress","Progress"],["domains","Domains"]];
  if(S.canEdit)tabs.push(["team","Team"]);
  nav.replaceChildren(...tabs.map(([k,n])=>{const b=el("button",{className:"tab"+(S.view===k?" on":""),text:n});b.onclick=()=>show(k);return b}));
  nav.hidden=false;
 }
 function show(v){
  S.view=v;S.historyDate=null;
- ["assess","guide","today","progress","domains","team"].forEach(k=>$("v-"+k).hidden=(k!==v));
+ syncAddress(v);
+ ["assess","guide","today","progress","domains","profile","team"].forEach(k=>$("v-"+k).hidden=(k!==v));
  buildNav();
  if(v==="assess")startAssessment();
  if(v==="guide")renderGuide();
  if(v==="today")renderToday();
  if(v==="progress")renderProgress();
  if(v==="domains")renderDomains();
+ if(v==="profile")renderProfile();
  if(v==="team"){watchTeam();renderTeam()}
  window.scrollTo({top:0});
 }
+
+/* ---------- avatar and its popover menu ---------- */
+const profileOf=()=>(S.P&&S.P.profile)||{};
+const displayName=()=>profileOf().name||S.name||"";
+const safePhoto=p=>typeof p==="string"&&p.startsWith("data:image/jpeg;base64,")?p:""; // only pictures this page made
+function faceOf(){
+ const src=safePhoto(profileOf().photo);
+ return src?el("img",{src,alt:""}):document.createTextNode((displayName()||"?").charAt(0).toUpperCase());
+}
+function renderAvatar(){
+ const av=$("avatar"),pop=$("pop");
+ av.hidden=false;av.replaceChildren(faceOf());
+ av.className="avatar"+(S.view==="profile"||S.view==="assess"?" on":"");
+ av.popoverTargetElement=pop;
+ $("who").textContent="Signed in"+(displayName()?" as "+displayName():"")+". Your answers and scores are private to you. The owner sees a summary on the Team tab.";
+ const item=(text,fn)=>el("button",{className:"item",text,onclick:()=>{pop.hidePopover();fn()}});
+ pop.replaceChildren(
+  el("div",{className:"who"},el("div",{className:"pfp"},faceOf()),el("div",null,el("b",{text:profileOf().name||"Your account"}),el("div",{className:"mute",text:S.name}))),
+  ...[assessed()&&S.P.onboarded?item("Your profile",()=>{S.profileTab="details";show("profile")}):null,item("Sign out",()=>S.user.signOut())].filter(Boolean));
+}
+$("pop").addEventListener("beforetoggle",e=>{
+ if(e.newState!=="open")return;
+ const r=$("avatar").getBoundingClientRect(),s=$("pop").style;
+ s.top=(r.bottom+8)+"px";s.right=Math.max(8,document.documentElement.clientWidth-r.right)+"px";
+});
+
+/* The profile page has its own address (#profile), so reload and the browser's Back button work. */
+function syncAddress(v){
+ const onProfile=v==="profile"||(v==="assess"&&assessed()&&!!S.P.onboarded);
+ if(!onProfile&&v!=="assess"&&v!=="guide")S.lastTab=v;
+ if(onProfile&&location.hash!=="#profile")history.pushState({inApp:true},"","#profile");
+ else if(!onProfile&&location.hash==="#profile")history.replaceState(null,"",location.pathname+location.search);
+}
+function leaveProfile(){if(history.state&&history.state.inApp)history.back();else show(S.lastTab||"today")}
+window.addEventListener("popstate",()=>{
+ if(!assessed()||!S.P.onboarded)return;
+ if(location.hash==="#profile")show("profile");
+ else if(S.view==="profile"||S.view==="assess")show(S.lastTab||"today");
+});
 
 /* ---------- assessment ---------- */
 const form=$("form");
@@ -182,6 +230,7 @@ function startAssessment(){
  $("assessintro").textContent=assessed()
   ?"Retake the assessment to see how you have moved. Your earlier results stay saved. About 8 minutes."
   :"Start here. 24 questions, about 8 minutes. Every answer describes something you have actually done, so pick the line that is true today, not the one you hope to be true. After you save your result, you will get a short guide and your first set of practice scenarios.";
+ const back=$("assessback");back.hidden=!(S.P&&S.P.onboarded);back.firstElementChild.onclick=()=>show("profile");
  build();
 }
 function build(){
@@ -269,7 +318,7 @@ function setupSave(sc,overall){
    const a=allAnswers();
    await saveP(p=>{const as=p.assessment=p.assessment||{attempts:[]};as.attempts=(as.attempts||[]).slice(-199).concat([{t:Date.now(),a,s:sc,o:overall}])});
    btn.textContent="Saved";note.textContent="Saved.";
-   setTimeout(route,500);
+   setTimeout(()=>{if(!S.P.onboarded)return route();S.profileTab="assess";show("profile")},500); // a retake returns to Profile
   }catch(e){btn.disabled=false;btn.textContent="Save and continue";note.textContent="Could not save. Check your connection and that you were invited as a Contributor, then try again."}
  };
 }
@@ -461,16 +510,20 @@ async function startSet(){
  try{
   const sample=await getSample();
   if(!sample)throw {code:"not_granted"};
-  const doms=pickDomains();
+  const kept=S.spare,have=kept.map(o=>o.domain);
+  const doms=pickDomains().filter(n=>!have.includes(n)).slice(0,SET_SIZE-kept.length);
+  S.gen.done=kept.length;
   const res=await pool(doms,3,async dom=>{const o=await retry1(()=>genScenario(sample,dom));S.gen.done++;if(S.view==="today")renderToday();return o});
+  const made=kept.concat(res.filter(r=>r.ok).map(r=>r.v));
+  S.spare=made; // kept until the set is saved, so a retry only writes what is missing
   const bad=res.find(r=>!r.ok);
   if(bad)throw bad.e;
   const id="s"+Date.now(),prev=dayEntry(S.P,todayStr());
   const offset=prev?prev.answered+prev.skipped:0; // questions already submitted today, so numbering continues
-  const d={id,status:"open",createdAt:Date.now(),createdDate:todayStr(),offset,scenarios:res.map((r,i)=>Object.assign({id:"q"+(i+1)},r.v)),answers:{}};
+  const d={id,status:"open",createdAt:Date.now(),createdDate:todayStr(),offset,scenarios:made.map((o,i)=>Object.assign({id:"q"+(i+1)},o)),answers:{}};
   await S.db.doc(dayPath(id)).set(d);
   await saveP(p=>{p.activeSetId=id;p.setCount=(p.setCount||0)+1});
-  S.setDoc=d;S.setView=null;
+  S.setDoc=d;S.setView=null;S.spare=[];
  }catch(e){S.genErr=(e&&e.code)?sampleMsg(e):"Could not create today's set. Try again."}
  S.gen=null;
  if(S.view==="today")renderToday();
@@ -552,8 +605,27 @@ function scStatus(d,sc){
  if(n>0)return["In progress ("+n+" of 4)","wait"];
  return["Not started",""];
 }
-let daySaveT=null;
-function saveDaySoon(){clearTimeout(daySaveT);daySaveT=setTimeout(()=>{if(S.setDoc&&S.setDoc.status==="open")saveDay(S.setDoc).catch(()=>{if(S.setView)S.setView.msg.textContent="Could not save your draft. Check your connection."})},1200)}
+/* Drafts: saved shortly after typing stops, retried until it works, and the browser warns before unsaved text is lost. */
+let daySaveT=null,draftRev=0,savedRev=0,retryMs=0;
+const unsaved=()=>draftRev!==savedRev;
+function draftMsg(t){const v=S.setView;if(v&&(t||v.msg.dataset.draft)){v.msg.textContent=t;v.msg.dataset.draft=t?"1":""}}
+function queueDraft(ms){clearTimeout(daySaveT);daySaveT=setTimeout(flushDraft,ms)}
+function saveDaySoon(){draftRev++;queueDraft(1200)}
+async function flushDraft(){
+ clearTimeout(daySaveT);
+ const d=S.setDoc;
+ if(!unsaved()||!d||d.status!=="open"||S.submitting)return;
+ const rev=draftRev;
+ try{await saveDay(d);savedRev=Math.max(savedRev,rev);retryMs=0;draftMsg("")}
+ catch(e){
+  retryMs=Math.min(retryMs*2||2000,30000);
+  draftMsg("Your draft is not saved yet. Trying again automatically; keep this page open.");
+  queueDraft(retryMs);
+ }
+}
+window.addEventListener("beforeunload",e=>{if(unsaved()){e.preventDefault();e.returnValue=""}});
+window.addEventListener("online",flushDraft);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushDraft()});
 function renderSet(box){
  const d=S.setDoc;
  if(!S.setView||S.setView.id!==d.id)S.setView=buildSetView(d);
@@ -625,8 +697,8 @@ async function submitSet(){
  if(!d||S.submitting||!setComplete(d))return;
  S.submitting=true;updateSetUI();clearTimeout(daySaveT);
  d.status="scoring";d.submittedAt=Date.now();d.countedDate=todayStr();d.feedback=d.feedback||{};
- try{await saveDay(d)}catch(e){d.status="open";S.submitting=false;updateSetUI();v.msg.textContent="Could not submit. Check your connection and try again.";return}
- S.submitting=false;S.scoreErr=null;S.setView=null;
+ try{await saveDay(d)}catch(e){d.status="open";S.submitting=false;updateSetUI();v.msg.dataset.draft="";v.msg.textContent="Could not submit. Check your connection and try again.";if(unsaved())queueDraft(2000);return}
+ savedRev=draftRev;S.submitting=false;S.scoreErr=null;S.setView=null;
  renderToday();
 }
 function renderScoring(box){
@@ -843,10 +915,113 @@ function renderProgress(){
   const first=att[0],last=att[att.length-1];
   wrap.append(el("p",{text:att.length+" saved attempt"+(att.length>1?"s":"")+". Overall score: "+last.o+"%"+(att.length>1?" ("+(last.o-first.o>=0?"+":"")+(last.o-first.o)+" since your first attempt).":".")}));
   const chart=el("div");chart.innerHTML=lineSvg(att);
-  wrap.append(legend(),chart,el("p",{className:"mute",text:"Dashed line = ready threshold (65%). Retake every month from the Assessment tab."}));
+  wrap.append(legend(),chart,el("p",{className:"mute",text:"Dashed line = ready threshold (65%). Retake every month from your profile."}));
   wrap.append(el("h3",{text:"Your latest report: what to work on"}),buildPlan(last.s,last.a),copyBox(()=>planText(last.s,last.o,last.a)));
  }
  box.replaceChildren(wrap);
+}
+
+/* ---------- profile ---------- */
+function renderProfile(){
+ const box=$("v-profile"),att=(S.P.assessment&&S.P.assessment.attempts)||[],last=att[att.length-1];
+ const card=el("div",{className:"stage"},el("h2",{text:"Skills assessment"}));
+ if(last){
+  card.append(el("p",null,el("b",{text:"Overall: "+last.o+"% "}),el("span",{className:"pill",style:"background:"+level(last.o).c,text:level(last.o).l})),
+   el("p",{className:"mute",text:"Last taken "+fmtDate(last.t)+". Your history and what to work on are on the Progress tab."}));
+  STAGES.forEach((st,i)=>{
+   const bar=el("i");bar.style.width=last.s[i]+"%";bar.style.background=level(last.s[i]).c;
+   card.append(el("div",{className:"row"},el("div",{className:"n",text:st.short}),el("div",{className:"b"},bar),el("div",{className:"v",text:last.s[i]+"%"})));
+  });
+ }
+ card.append(el("div",{className:"btns"},el("button",{text:"Retake assessment",onclick:()=>show("assess")})));
+ const panels={details:()=>[detailsCard(),passwordCard()],assess:()=>[card],key:()=>[keyCard()]};
+ const tabs=el("div",{className:"tabs",role:"tablist"},[["details","Details"],["assess","Assessment"],["key","API key"]].map(([k,n])=>
+  el("button",{className:"tab"+(S.profileTab===k?" on":""),role:"tab",ariaSelected:String(S.profileTab===k),text:n,onclick:()=>{S.profileTab=k;renderProfile()}})));
+ box.replaceChildren(el("button",{className:"ghost small",text:"Back",onclick:leaveProfile}),el("h2",{style:"margin-top:12px",text:"Profile"}),tabs,...panels[S.profileTab]());
+}
+/* The person's own Gemini key. It is kept in this browser only. */
+function keyCard(){
+ const msg=el("p",{className:"mute",role:"status",style:"margin:10px 0 0"});
+ const key=field("Gemini API key",{type:"password",autocomplete:"off",spellcheck:false});
+ const remove=el("button",{type:"button",className:"ghost",text:"Remove key",onclick:()=>{S.user.setKey("");status()}});
+ function status(){
+  const k=S.user.getKey();
+  msg.textContent=k?"Using your key ending in "+k.slice(-4)+".":"Using the shared service.";
+  remove.hidden=!k;
+ }
+ const form=el("form",null,key.node,el("div",{className:"btns",style:"margin-top:0"},el("button",{text:"Save key"}),remove),msg);
+ form.onsubmit=e=>{
+  e.preventDefault();const k=key.input.value.trim();
+  if(!/^[\w.-]{20,200}$/.test(k)){msg.textContent="That does not look like a Gemini key. Copy the whole key and try again.";return}
+  try{S.user.setKey(k)}catch(err){msg.textContent="This browser would not save the key.";return}
+  key.input.value="";status();
+ };
+ status();
+ return el("div",{className:"stage"},el("h2",{text:"Your Gemini API key"}),
+  el("p",{className:"mute"},"Optional. With your own key, scenarios and scoring use your Google quota and do not count toward the daily limit here. Get a key at ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener noreferrer",text:"aistudio.google.com"}),"."),
+  el("p",{className:"mute",text:"The key is saved in this browser only, not in the database. It is sent to this site's server with each request so the server can call Google. Do not save it on a shared computer."}),form);
+}
+function field(label,props){const input=el("input",props);return{input,node:el("label",{className:"field"},label,input)}}
+/* Cropped to a small square so it can live in the person's own record. */
+async function shrinkPhoto(file){
+ const img=await createImageBitmap(file),side=Math.min(img.width,img.height),c=el("canvas",{width:192,height:192}),g=c.getContext("2d");
+ g.fillStyle="#fff";g.fillRect(0,0,192,192);
+ g.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,192,192);
+ return c.toDataURL("image/jpeg",.85);
+}
+function detailsCard(){
+ const msg=el("p",{className:"mute",role:"status",style:"margin:10px 0 0"});
+ const face=el("div",{className:"pfp big"},faceOf());
+ const file=el("input",{type:"file",accept:"image/*",hidden:true});
+ const upload=el("button",{type:"button",className:"ghost small",text:"Upload photo",onclick:()=>file.click()});
+ const remove=el("button",{type:"button",className:"ghost small",text:"Remove photo",hidden:!safePhoto(profileOf().photo),onclick:()=>setPhoto("")});
+ async function setPhoto(photo){
+  msg.textContent="Saving…";
+  try{await saveP(p=>{p.profile=Object.assign({},p.profile,{photo})})}catch(e){msg.textContent="Could not save the photo. Check your connection.";return}
+  face.replaceChildren(faceOf());remove.hidden=!photo;renderAvatar();msg.textContent=photo?"Photo saved.":"Photo removed.";
+ }
+ file.onchange=async()=>{
+  const f=file.files[0];file.value="";if(!f)return;
+  let photo;try{photo=await shrinkPhoto(f)}catch(e){msg.textContent="That file could not be read as a picture. Try a JPG or PNG.";return}
+  setPhoto(photo);
+ };
+ const name=field("Name",{value:profileOf().name||"",maxLength:80,autocomplete:"name"});
+ const role=field("Job title",{value:profileOf().role||"",maxLength:80,autocomplete:"organization-title"});
+ const email=field("Email",{type:"email",value:S.name,required:true,autocomplete:"email"});
+ const save=el("button",{text:"Save details"});
+ const form=el("form",null,name.node,role.node,email.node,save,msg);
+ form.onsubmit=async e=>{
+  e.preventDefault();save.disabled=true;msg.textContent="Saving…";
+  try{
+   await saveP(p=>{p.profile=Object.assign({},p.profile,{name:name.input.value.trim(),role:role.input.value.trim()})});
+   renderAvatar();face.replaceChildren(faceOf());
+   const next=email.input.value.trim();
+   if(next&&next.toLowerCase()!==S.name.toLowerCase()){
+    try{await S.user.changeEmail(next);msg.textContent="Saved. To change your email, open the confirmation link we sent. You may need to confirm from both addresses."}
+    catch(err){msg.textContent="Details saved, but the email was not changed: "+err.message}
+   }else msg.textContent="Saved.";
+  }catch(err){msg.textContent="Could not save. Check your connection and try again."}
+  save.disabled=false;
+ };
+ return el("div",{className:"stage"},el("h2",{text:"Your details"}),
+  el("div",{className:"btns",style:"align-items:center;margin:10px 0 16px"},face,upload,remove,file),form);
+}
+function passwordCard(){
+ const msg=el("p",{className:"mute",role:"status",style:"margin:10px 0 0"});
+ const cur=field("Current password",{type:"password",required:true,autocomplete:"current-password"});
+ const next=field("New password",{type:"password",required:true,minLength:6,autocomplete:"new-password"});
+ const again=field("Repeat new password",{type:"password",required:true,autocomplete:"new-password"});
+ const btn=el("button",{text:"Change password"});
+ const form=el("form",null,cur.node,next.node,again.node,btn,msg);
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(next.input.value!==again.input.value){msg.textContent="The two new passwords do not match.";return}
+  btn.disabled=true;msg.textContent="Working…";
+  try{await S.user.changePassword(cur.input.value,next.input.value);form.reset();msg.textContent="Password changed."}
+  catch(err){msg.textContent=err.message||"Could not reach the sign-in service. Try again."}
+  btn.disabled=false;
+ };
+ return el("div",{className:"stage"},el("h2",{text:"Change password"}),form);
 }
 
 /* ---------- domains ---------- */
@@ -896,7 +1071,7 @@ async function renderTeam(){
  t.append(el("thead",null,hr));const tb=el("tbody");
  rows.forEach(p=>{
   const tr=el("tr");
-  const nm=(ps[p.uid]&&ps[p.uid].name)||(p.uid===S.me?"You":"Teammate");
+  const nm=(p.profile&&p.profile.name)||(ps[p.uid]&&ps[p.uid].name)||(p.uid===S.me?"You":"Teammate");
   const att=(p.assessment&&p.assessment.attempts)||[];
   const days=p.days||[];const sc=days.filter(x=>typeof x.score==="number").map(x=>x.score);
   const dm=p.domains||{};

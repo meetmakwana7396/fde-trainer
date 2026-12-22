@@ -71,3 +71,23 @@ end $$;
 
 revoke all on function public.bump_usage(int) from public, anon;
 grant execute on function public.bump_usage(int) to authenticated;
+
+-- Refunds: a failed AI call can be taken off the daily count, but only by the server function,
+-- which knows the secret. Set it once (see README); with no secret set, nothing can be refunded.
+create table if not exists public.server_secret (
+  id boolean primary key default true check (id),
+  secret text not null check (length(secret) >= 20)
+);
+alter table public.server_secret enable row level security; -- no policies: nobody can read it
+
+create or replace function public.refund_usage(p_secret text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or not exists (select 1 from public.server_secret where secret = p_secret) then
+    raise exception 'not_allowed';
+  end if;
+  update public.usage set n = greatest(n - 1, 0) where user_id = auth.uid() and day = current_date;
+end $$;
+
+revoke all on function public.refund_usage(text) from public, anon;
+grant execute on function public.refund_usage(text) to authenticated;

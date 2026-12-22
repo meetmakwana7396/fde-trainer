@@ -1,13 +1,15 @@
 // Writes practice scenarios and scores answers with an AI provider (Gemini by default, or Anthropic).
 // Every request needs a signed-in Supabase user and counts toward a per-user daily limit.
+// A user may send their own Gemini key (x-gemini-key). It is used for that request only, never stored
+// or logged, and those calls do not count toward the limit, which protects the site owner's key.
 
 const SUPA = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 const PROVIDER = (process.env.PROVIDER || "gemini").trim().toLowerCase();
 const KEY = PROVIDER === "anthropic" ? process.env.ANTHROPIC_API_KEY : PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : "";
-const MODEL = PROVIDER === "anthropic"
-  ? process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"
-  : process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const MODEL = PROVIDER === "anthropic" ? process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5" : GEMINI_MODEL;
+const REFUND = process.env.REFUND_SECRET; // optional; lets failed AI calls be taken off the daily count
 const LIMIT = parseInt(process.env.DAILY_LIMIT || "40", 10);
 const MAX_TOKENS = { scenario: 1800, feedback: 3500 }; // feedback includes a full model answer
 
@@ -81,7 +83,9 @@ function parseJson(text) {
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
-  if (!SUPA || !ANON || !KEY) return json(500, { error: "Server is not configured" });
+  const own = String(event.headers["x-gemini-key"] || "").trim();
+  if (own && !/^[\w.-]{20,200}$/.test(own)) return json(400, { error: "That does not look like a Gemini key", code: "bad_key" });
+  if (!SUPA || !ANON || (!KEY && !own)) return json(500, { error: "Server is not configured" });
 
   const token = (event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer\s+/i, "");
   if (!token) return json(401, { error: "Sign in first" });
@@ -113,34 +117,66 @@ exports.handler = async (event) => {
     return json(400, { error: "Unknown action" });
   }
 
-  // 3. daily limit per user (enforced in the database)
-  const bump = await fetch(SUPA + "/rest/v1/rpc/bump_usage", {
+  // 3. daily limit per user (enforced in the database); not for calls on the user's own key
+  const bump = own ? { ok: true } : await fetch(SUPA + "/rest/v1/rpc/bump_usage", {
     method: "POST",
     headers: { apikey: ANON, Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({ p_limit: LIMIT })
   });
   if (!bump.ok) {
     const t = await bump.text();
-    return /daily_limit/.test(t) ? json(429, { error: "Daily limit reached" }) : json(500, { error: "Usage check failed" });
+    return /daily_limit/.test(t) ? json(429, { error: "Daily limit reached", code: "daily_limit" }) : json(500, { error: "Usage check failed" });
   }
 
   // 4. ask the AI provider
+  let r;
   try {
-    const r = await ask(prompt, MAX_TOKENS[body.action]);
-    if (r.status === 429) return json(429, { error: "Busy, try again" });
-    if (!r.ok) {
-      console.error(PROVIDER + " error " + r.status + ": " + (await r.text()).slice(0, 500));
-      return json(502, { error: "Upstream error" });
-    }
-    const text = readText(await r.json());
+    r = await ask(prompt, MAX_TOKENS[body.action], own);
+  } catch (e) {
+    console.error((own ? "gemini (user key)" : PROVIDER) + " unreachable");
+    if (!own) await refund(token);
+    return json(502, { error: "Upstream error" });
+  }
+  if (!r.ok && own) {
+    const t = await r.text().catch(() => "");
+    console.error("gemini (user key) error " + r.status); // the body is not logged: it concerns the user's account
+    if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key not valid/i.test(t)) return json(400, { error: "Gemini rejected your key", code: "bad_key" });
+    if (r.status === 429) return json(429, { error: "Your key has hit its limit", code: "own_limit" });
+    return r.status === 503 ? json(503, { error: "Busy, try again", code: "busy" }) : json(502, { error: "Upstream error" });
+  }
+  if (!r.ok) {
+    console.error(PROVIDER + " error " + r.status + ": " + (await r.text().catch(() => "")).slice(0, 500));
+    await refund(token);
+    // 429: too many requests; 503 and 529: the provider is overloaded
+    return [429, 503, 529].includes(r.status) ? json(503, { error: "Busy, try again", code: "busy" }) : json(502, { error: "Upstream error" });
+  }
+  try {
+    // not refunded from here on: the provider answered and the call has been paid for
+    const text = readText(await r.json(), own ? "gemini" : PROVIDER);
     return json(200, { result: parseJson(text) });
   } catch (e) {
     return json(502, { error: "Could not read the answer" });
   }
 };
 
-function ask(prompt, maxTokens) {
-  if (PROVIDER === "anthropic") {
+// Gives the call back. The secret stops users from calling refund_usage themselves to reset their limit.
+async function refund(token) {
+  if (!REFUND) return;
+  try {
+    const r = await fetch(SUPA + "/rest/v1/rpc/refund_usage", {
+      method: "POST",
+      headers: { apikey: ANON, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_secret: REFUND })
+    });
+    if (!r.ok) console.error("refund failed " + r.status);
+  } catch (e) {
+    console.error("refund failed: " + e.message);
+  }
+}
+
+function ask(prompt, maxTokens, own) {
+  const model = own ? GEMINI_MODEL : MODEL;
+  if (!own && PROVIDER === "anthropic") {
     return fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -150,16 +186,16 @@ function ask(prompt, maxTokens) {
   const gen = { maxOutputTokens: maxTokens, responseMimeType: "application/json" };
   // Gemini 2.x Flash thinks by default, which is slower and spends the output budget; turn it off.
   // Gemini 3.x Flash-Lite already defaults to minimal thinking, so send nothing there.
-  if (/^gemini-2\.\d+-flash/.test(MODEL)) gen.thinkingConfig = { thinkingBudget: 0 };
-  return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
+  if (/^gemini-2\.\d+-flash/.test(model)) gen.thinkingConfig = { thinkingBudget: 0 };
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
     method: "POST",
-    headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
+    headers: { "x-goog-api-key": own || KEY, "content-type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: gen })
   });
 }
 
-function readText(data) {
-  if (PROVIDER === "anthropic") return (data.content || []).map((c) => c.text || "").join("");
+function readText(data, provider) {
+  if (provider === "anthropic") return (data.content || []).map((c) => c.text || "").join("");
   const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
   return parts.map((p) => (p.thought ? "" : p.text || "")).join("");
 }
