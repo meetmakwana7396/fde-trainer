@@ -110,7 +110,7 @@ function sampleMsg(e){const c=e&&e.code;
  return "The scoring service did not answer. Try again in a moment."}
 
 /* ---------- state ---------- */
-const S={db:null,user:null,me:null,owner:false,canEdit:false,name:"",P:null,view:"",setDoc:null,lastDocs:[],todayLoaded:false,gen:null,genErr:null,scoring:false,scoreErr:null,submitting:false,setView:null,team:null,teamUnsub:null,progressSet:false};
+const S={db:null,user:null,me:null,owner:false,canEdit:false,name:"",P:null,view:"",setDoc:null,lastDocs:[],todayLoaded:false,gen:null,genErr:null,scoring:false,scoreErr:null,submitting:false,setView:null,historyDate:null,team:null,teamUnsub:null,progressSet:false};
 const state={a:{}};
 const dayPath=id=>"people/"+S.me+"/days/"+id;
 
@@ -162,7 +162,7 @@ function buildNav(){
  nav.hidden=false;
 }
 function show(v){
- S.view=v;
+ S.view=v;S.historyDate=null;
  ["assess","guide","today","progress","domains","team"].forEach(k=>$("v-"+k).hidden=(k!==v));
  buildNav();
  if(v==="assess")startAssessment();
@@ -790,6 +790,23 @@ function dayBars(days){
  if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(days[n-1].date)}</text>`;
  return s+"</svg>";
 }
+/* One past day, opened from the table on the Progress tab. */
+async function renderHistoryDay(){
+ const box=$("v-progress"),date=S.historyDate,e=dayEntry(S.P,date);
+ const back=el("button",{className:"ghost small",text:"Back to progress",onclick:()=>{S.historyDate=null;renderProgress()}});
+ box.replaceChildren(back,el("p",{className:"mute",text:"Loading "+fmtD(date)+"…"}));
+ window.scrollTo({top:0});
+ let docs;
+ try{
+  const got=await Promise.all((e.setIds||[e.setId]).map(id=>S.db.doc(dayPath(id)).get()));
+  docs=got.filter(x=>x.exists).map(x=>clone(x.data()));
+ }catch(err){
+  if(S.historyDate===date)box.replaceChildren(back,el("p",{text:"Could not load that day. Check your connection."}),el("button",{text:"Try again",onclick:renderHistoryDay}));
+  return;
+ }
+ if(S.historyDate!==date)return; // the person moved on while it was loading
+ box.replaceChildren(back,docs.length?resultView(docs):el("p",{text:"Nothing is saved for this day."}));
+}
 function renderProgress(){
  const box=$("v-progress"),P=S.P;
  const wrap=el("div");
@@ -812,12 +829,13 @@ function renderProgress(){
   t.append(el("thead",null,hr));const tb=el("tbody");
   days.slice().reverse().forEach((d,i,arr)=>{
    const older=arr[i+1],tr=el("tr");
-   tr.append(el("td",{text:fmtD(d.date)}));
+   const view=el("button",{className:"ghost small",style:"padding:3px 6px",text:fmtD(d.date),ariaLabel:"View feedback for "+fmtD(d.date),onclick:()=>{S.historyDate=d.date;renderHistoryDay()}});
+   tr.append(el("td",null,view));
    if(typeof d.score==="number"){const c=pctCell(d.score);if(older&&typeof older.score==="number")c.append(delta(d.score,older.score));tr.append(c)}else tr.append(el("td",{className:"c",text:"-"}));
    tr.append(el("td",{className:"c",text:String(d.answered)}),el("td",{className:"c",text:String(d.skipped)}));
    tb.append(tr);
   });
-  t.append(tb);tw.append(t);wrap.append(tw);
+  t.append(tb);tw.append(t);wrap.append(el("p",{className:"mute",text:"Select a date to see that day's answers and feedback."}),tw);
  }
  const att=(P.assessment&&P.assessment.attempts)||[];
  wrap.append(el("h2",{style:"margin-top:28px",text:"Skills assessment"}));
