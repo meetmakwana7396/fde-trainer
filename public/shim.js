@@ -19,6 +19,7 @@
       box.className = "stage";
       box.style.maxWidth = "420px";
       box.innerHTML =
+        '<div class="center" id="authArt"></div>' +
         '<h2>Sign in</h2>' +
         '<p class="mute">Use your email and a password. New here? Choose "Create account".</p>' +
         '<label><b>Email</b><br><input id="authEmail" type="email" autocomplete="email" style="width:100%;font:inherit;padding:9px;margin:4px 0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink)"></label>' +
@@ -28,6 +29,7 @@
         '<p class="mute" id="authMsg" style="margin-top:12px"></p>';
       var boot = document.getElementById("v-boot");
       boot.parentNode.insertBefore(box, boot);
+      document.getElementById("authArt").appendChild(window.ART.draw("chat"));
       document.getElementById("authIn").onclick = function () { submit("in"); };
       document.getElementById("authUp").onclick = function () { submit("up"); };
       document.getElementById("authForgot").onclick = forgot;

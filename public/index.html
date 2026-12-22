@@ -149,6 +149,18 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:500}
 .submitbar div:has(>span:empty){display:none}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 
+/* drawings and icons */
+svg.art{width:160px;height:auto;flex:none;margin:0}
+svg.ico{margin:0;flex:none}
+.hero{display:flex;align-items:center;gap:20px}
+.hero>.herotext{flex:1;min-width:0}
+.hero .herotext>:last-child{margin-bottom:0}
+.center{text-align:center}
+.center svg.art{margin:0 auto 8px;display:block}
+.stat{position:relative}
+.stats .stat>svg.ico{position:absolute;top:14px;right:14px;width:34px;height:34px;padding:7px;border-radius:50%;background:var(--accbg);color:var(--acc)}
+@media(max-width:560px){.hero{flex-direction:column-reverse;align-items:flex-start}.hero>.herotext{width:100%}.hero svg.art{width:128px;align-self:center}.stats .stat>svg.ico{width:28px;height:28px;padding:6px;top:10px;right:10px}}
+
 /* charts */
 .skills{padding:18px 20px}
 .chartcard{padding:20px 20px 12px}
@@ -249,6 +261,7 @@ button,.opt,summary,a,.acc,textarea.ans,.field input{transition:background-color
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="art.js"></script>
 <script src="shim.js"></script>
 <script src="app.js"></script>
 </html>

@@ -151,6 +151,10 @@ function steps(list){const cur=list.findIndex(x=>!x.done);return list.map((x,i)=
 const segsOf=list=>list.map(x=>x.on?"on":x.done?"done":"");
 const goTo=node=>()=>node.scrollIntoView({behavior:"smooth",block:"start"});
 
+/* a block of text with a drawing beside it, and a stat tile with an icon */
+const hero=(name,...kids)=>el("div",{className:"hero"},el("div",{className:"herotext"},...kids),ART.draw(name));
+const statTile=(icon,value,label)=>el("div",{className:"stat"},ART.icon(icon),el("b",{text:value}),el("span",{className:"mute",text:label}));
+
 /* ---------- boot and routing ---------- */
 function bootMsg(t){$("bootmsg").textContent=t;$("v-boot").hidden=false}
 async function boot(){
@@ -229,7 +233,7 @@ function renderStreak(){
  b.title="Your streak";b.setAttribute("aria-label","Your streak: "+n+" working day"+(n===1?"":"s"));
  b.popoverTargetElement=$("streakpop");
  $("streakpop").replaceChildren(el("div",{className:"stats"},
-   el("div",{className:"stat"},el("b",{text:String(n)}),el("span",{className:"mute",text:"working-day streak"})),
+   statTile("flame",String(n),"working-day streak"),
    el("div",{className:"stat"},el("b",{text:String(longestStreak(S.P))}),el("span",{className:"mute",text:"longest streak"}))),
   streakCalendar(S.P));
 }
@@ -275,6 +279,8 @@ function startAssessment(){
  $("assessintro").textContent=assessed()
   ?"Retake the assessment to see how you have moved. Your earlier results stay saved. About 8 minutes."
   :"Start here. 24 questions, about 8 minutes. Every answer describes something you have actually done, so pick the line that is true today, not the one you hope to be true. After you save your result, you will get a short guide and your first set of practice scenarios.";
+ const intro=$("assessintro");
+ if(!intro.parentNode.classList.contains("herotext")){const mark=document.createComment("");intro.replaceWith(mark);mark.replaceWith(el("div",{className:"stage"},hero("list",intro)))}
  const back=$("assessback");back.hidden=!(S.P&&S.P.onboarded);back.firstElementChild.onclick=()=>show("profile");
  build();
 }
@@ -592,8 +598,8 @@ function todayHeader(){
  const days=(S.P.days||[]);
  const last7=days.slice(-7).filter(x=>typeof x.score==="number").map(x=>x.score);
  return el("div",{className:"stats"},
-  el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
-  el("div",{className:"stat"},el("b",{text:last7.length?Math.round(mean(last7))+"/100":"-"}),el("span",{className:"mute",text:"average, last 7 days"})));
+  statTile("calendar",String(days.length),"days completed"),
+  statTile("target",last7.length?Math.round(mean(last7))+"/100":"-","average, last 7 days"));
 }
 /* Questions already submitted today stay visible under whatever is happening now (new set, scoring, error). */
 function earlier(){
@@ -611,7 +617,7 @@ async function renderToday(){
   return renderSet(box);
  }
  if(S.gen&&S.gen.busy){
-  box.replaceChildren(todayHeader(),el("div",{className:"stage"},el("h2",{text:canAddMore()?"Creating two more scenarios":"Creating today's two scenarios"}),el("p",{className:"mute",text:"Two new client scenarios are being written from two domains ("+S.gen.done+" of "+SET_SIZE+" ready). This can take up to a minute."}),el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(S.gen.done/SET_SIZE*100)+"%"}))),...earlier());
+  box.replaceChildren(todayHeader(),el("div",{className:"stage"},hero("search",el("h2",{text:canAddMore()?"Creating two more scenarios":"Creating today's two scenarios"}),el("p",{className:"mute",text:"Two new client scenarios are being written from two domains ("+S.gen.done+" of "+SET_SIZE+" ready). This can take up to a minute."}),el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(S.gen.done/SET_SIZE*100)+"%"})))),...earlier());
   return;
  }
  if(S.genErr){
@@ -626,10 +632,10 @@ function renderRest(box){
   const first=!S.P.setCount;
   const btn=el("button",{text:"Generate today's 2 questions"});
   btn.onclick=()=>{btn.disabled=true;startSet()};
-  nodes.push(el("div",{className:"stage"},el("h2",{text:first?"Ready for your first set":"Today's set"}),
-   el("p",{text:"Two new client scenarios from two business domains, for "+fmtD(todayStr())+". They are written when you press the button, which can take up to a minute."}),btn));
+  nodes.push(el("div",{className:"stage"},hero("chat",el("h2",{text:first?"Ready for your first set":"Today's set"}),
+   el("p",{text:"Two new client scenarios from two business domains, for "+fmtD(todayStr())+". They are written when you press the button, which can take up to a minute."}),btn)));
  }else{
-  nodes.push(el("div",{className:"verdict"},el("p",{style:"margin:0"},el("b",{text:S.P.lastSubmitDate===todayStr()?"You have submitted today's set. ":(isWeekday()?"":"It is the weekend. ")}),document.createTextNode(nextUnlockText()))));
+  nodes.push(el("div",{className:"verdict"},hero("rest",el("p",null,el("b",{text:S.P.lastSubmitDate===todayStr()?"You have submitted today's set. ":(isWeekday()?"":"It is the weekend. ")}),document.createTextNode(nextUnlockText())))));
   if(canAddMore()){
    const more=el("button",{text:"Generate 2 more for today"});
    more.onclick=()=>{more.disabled=true;startSet()};
@@ -749,7 +755,7 @@ async function submitSet(){
 }
 function renderScoring(box){
  const d=S.setDoc,n=Object.keys(d.feedback||{}).length,all=d.scenarios.length;
- const nodes=[el("h2",{style:"margin-top:8px",text:"Scoring your answers"}),el("div",{className:"stage"},
+ const nodes=[el("h2",{style:"margin-top:8px",text:"Scoring your answers"}),el("div",{className:"stage center"},ART.draw("search"),
   el("p",{text:S.scoreErr?S.scoreErr:"Your answers are being scored ("+n+" of "+all+" done). Keep this page open. If you close it, scoring picks up where it stopped next time you open the page."}),
   el("div",{className:"track"},el("div",{className:"fill",style:"width:"+(n/all*100)+"%"})))];
  if(S.scoreErr&&!S.scoring)nodes[1].append(el("p",null,el("button",{text:"Try again",onclick:()=>{S.scoreErr=null;runScoring()}})));
@@ -853,7 +859,7 @@ function resultView(docs){
  const fbs=docs.flatMap(d=>Object.values(d.feedback||{})),done=fbs.filter(f=>!f.skipped);
  const sc=done.length?Math.round(mean(done.map(f=>f.total))):null;
  wrap.append(el("h2",{style:"margin-top:18px",text:"Your result for "+fmtD(d0.countedDate||d0.createdDate)}),
-  el("div",{className:"verdict"},el("p",null,el("b",{text:sc===null?"No scored answers yet.":"Day score: "+sc+"/100"})),el("p",{className:"mute",style:"margin:0",text:done.length+" answered, "+(fbs.length-done.length)+" marked unanswered. Saved to your progress."})));
+  el("div",{className:"verdict"},hero("flag",el("p",null,el("b",{text:sc===null?"No scored answers yet.":"Day score: "+sc+"/100"})),el("p",{className:"mute",text:done.length+" answered, "+(fbs.length-done.length)+" marked unanswered. Saved to your progress."}))));
  let no=0;
  docs.forEach(d=>d.scenarios.forEach(s=>{
   no++;
@@ -951,10 +957,10 @@ function renderProgress(){
  const scored=days.filter(x=>typeof x.score==="number");
  wrap.append(el("h2",{style:"margin-top:8px",text:"Daily practice"}),
   el("div",{className:"stats"},
-   el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
-   el("div",{className:"stat"},el("b",{text:scored.length?Math.round(mean(scored.map(x=>x.score)))+"/100":"-"}),el("span",{className:"mute",text:"average score"})),
-   el("div",{className:"stat"},el("b",{text:scored.length>1?(function(){const a=scored[scored.length-1].score-scored[0].score;return(a>0?"+":"")+a})():"-"}),el("span",{className:"mute",text:"change since first day"}))));
- if(!days.length)wrap.append(el("p",{className:"mute",text:"Your daily scores appear here after you submit your first set."}));
+   statTile("calendar",String(days.length),"days completed"),
+   statTile("target",scored.length?Math.round(mean(scored.map(x=>x.score)))+"/100":"-","average score"),
+   statTile("trend",scored.length>1?(function(){const a=scored[scored.length-1].score-scored[0].score;return(a>0?"+":"")+a})():"-","change since first day")));
+ if(!days.length)wrap.append(el("div",{className:"stage center"},ART.draw("chart"),el("p",{className:"mute",text:"Your daily scores appear here after you submit your first set."})));
  else{
   const recent=days.slice(-30).filter(x=>typeof x.score==="number");
   if(recent.length){const ch=el("div");ch.innerHTML=dayBars(recent);wrap.append(el("div",{className:"stage chartcard"},ch,el("p",{className:"mute",text:(recent.length===1?"Your first scored day.":"Last "+recent.length+" scored days.")+" Days you did not submit are not counted."})))}
@@ -1093,7 +1099,7 @@ function passwordCard(){
 function renderDomains(){
  const box=$("v-domains"),dm=S.P.domains||{};
  const wrap=el("div");
- wrap.append(el("h2",{style:"margin-top:8px",text:"Domain knowledge"}),el("p",{className:"mute",text:"Each scenario belongs to a business domain. This shows how well you handle each one. Scores are the average of your answered scenarios, and unanswered ones are counted separately."}));
+ wrap.append(el("div",{className:"stage"},hero("map",el("h2",{text:"Domain knowledge"}),el("p",{className:"mute",text:"Each scenario belongs to a business domain. This shows how well you handle each one. Scores are the average of your answered scenarios, and unanswered ones are counted separately."}))));
  const practiced=DOMAINS.filter(n=>dm[n]&&(dm[n].n>0||dm[n].skipped>0));
  const rows=practiced.sort((a,b)=>((dm[a].n?dm[a].sum/dm[a].n:-1)-(dm[b].n?dm[b].sum/dm[b].n:-1)));
  if(!rows.length)wrap.append(el("p",{text:"Nothing yet. Your domain scores appear after your first submitted set."}));
