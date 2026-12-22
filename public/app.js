@@ -922,7 +922,7 @@ function dayBars(days){
   const tip=[fmtD(d.date),"Score: "+d.score+" / 100",d.answered+" answered, "+d.skipped+" unanswered"].join("&#10;");
   s+=`<g class="hit" data-tip="${tip}" tabindex="0" role="img" aria-label="${label}"><rect x="${X(i)-col/2}" y="${T}" width="${col}" height="${Y(0)-T}" fill="transparent"/><rect class="mark" x="${X(i)-bw/2}" y="${Y(d.score)}" width="${bw}" height="${Y(0)-Y(d.score)}" rx="3" fill="${level(d.score).c}"/></g>`;
  });
- s+=`<text x="${X(0)}" y="${H-8}" text-anchor="start" font-size="11" fill="var(--mute)">${fmtD(days[0].date)}</text>`;
+ s+=`<text x="${X(0)}" y="${H-8}" text-anchor="${n===1?"middle":"start"}" font-size="11" fill="var(--mute)">${fmtD(days[0].date)}</text>`;
  if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(days[n-1].date)}</text>`;
  return s+"</svg>";
 }
@@ -957,7 +957,7 @@ function renderProgress(){
  if(!days.length)wrap.append(el("p",{className:"mute",text:"Your daily scores appear here after you submit your first set."}));
  else{
   const recent=days.slice(-30).filter(x=>typeof x.score==="number");
-  if(recent.length){const ch=el("div");ch.innerHTML=dayBars(recent);wrap.append(ch,el("p",{className:"mute",text:"Last "+recent.length+" scored days. Days you did not submit are not counted."}))}
+  if(recent.length){const ch=el("div");ch.innerHTML=dayBars(recent);wrap.append(el("div",{className:"stage chartcard"},ch,el("p",{className:"mute",text:(recent.length===1?"Your first scored day.":"Last "+recent.length+" scored days.")+" Days you did not submit are not counted."})))}
   const tw=el("div",{className:"tblwrap"}),t=el("table"),hr=el("tr");
   ["Counted for","Day score","Answered","Unanswered"].forEach(h=>hr.append(el("th",{text:h})));
   t.append(el("thead",null,hr));const tb=el("tbody");
