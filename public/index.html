@@ -22,10 +22,13 @@ button.icon{display:flex;align-items:center;justify-content:center}
 button.avatar.on{outline:2px solid var(--ink);outline-offset:2px}
 button.avatar{overflow:hidden}
 .avatar img,.pfp img{width:100%;height:100%;object-fit:cover;display:block}
-#pop{position:fixed;inset:auto;margin:0;width:260px;padding:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+button.streak{height:38px;padding:0 12px;border-radius:99px;display:flex;align-items:center;gap:5px;font-size:15px}
+#streakpop .stats{grid-template-columns:1fr 1fr;margin:0 0 12px}
+#pop,#streakpop{position:fixed;inset:auto;margin:0;width:260px;max-height:calc(100vh - 90px);overflow:auto;padding:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .who{display:flex;gap:10px;align-items:center;margin-bottom:10px;overflow-wrap:anywhere;line-height:1.35}
 .pfp{width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--acc);color:var(--onacc);font-weight:600}
 .pfp.big{width:88px;height:88px;font-size:34px}
+#streakpop{width:min(300px,calc(100vw - 16px))}
 #pop .item{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);padding:9px 8px;font-weight:500}
 #pop .item:hover{background:var(--accbg)}
 .field{display:block;margin:0 0 12px;font-weight:600}
@@ -59,7 +62,7 @@ button.small{padding:6px 12px;font-size:14px}
 ul{margin:6px 0 10px;padding-left:20px}
 li{margin:3px 0}
 svg{max-width:100%;height:auto;display:block;margin:0 auto}
-@media(max-width:560px){.row{flex-wrap:wrap}.row .n{width:100%}}
+@media(max-width:560px){.row{flex-wrap:wrap}.row .n{width:100%}h1{font-size:21px}.topright{gap:6px}}
 .tabs{display:flex;gap:6px;margin:14px 0 6px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tab{background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 14px;white-space:nowrap}
 .tab.on{color:var(--ink);border-bottom-color:var(--acc)}
@@ -125,8 +128,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:600}
 })();
 </script>
 <main>
-<div class="top"><h1>FDE Readiness Self-Assessment</h1><div class="topright"><button type="button" id="theme" class="ghost icon" aria-label="Switch to dark mode"></button><button type="button" id="avatar" class="avatar" aria-label="Your profile" title="Your profile" hidden></button></div></div>
+<div class="top"><h1>FDE Readiness Self-Assessment</h1><div class="topright"><button type="button" id="theme" class="ghost icon" aria-label="Switch to dark mode"></button><button type="button" id="streak" class="ghost streak" hidden></button><button type="button" id="avatar" class="avatar" aria-label="Your profile" title="Your profile" hidden></button></div></div>
 <div id="pop" popover></div>
+<div id="streakpop" popover></div>
 <p class="mute" id="who">Connecting…</p>
 <nav class="tabs" id="nav" hidden></nav>
 <div id="v-boot"><p class="mute" id="bootmsg">Loading…</p></div>

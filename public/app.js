@@ -191,7 +191,22 @@ function faceOf(){
  const src=safePhoto(profileOf().photo);
  return src?el("img",{src,alt:""}):document.createTextNode((displayName()||"?").charAt(0).toUpperCase());
 }
+/* The streak sits beside the avatar; its popover holds the numbers and the calendar. */
+const FLAME='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin:0"><path d="M12 3c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-3 0-6 2-9.5z"/></svg>';
+function renderStreak(){
+ const b=$("streak"),ready=assessed()&&!!S.P.onboarded;
+ b.hidden=!ready;if(!ready)return;
+ const n=streakOf(S.P);
+ b.innerHTML=FLAME;b.append(String(n));
+ b.title="Your streak";b.setAttribute("aria-label","Your streak: "+n+" working day"+(n===1?"":"s"));
+ b.popoverTargetElement=$("streakpop");
+ $("streakpop").replaceChildren(el("div",{className:"stats"},
+   el("div",{className:"stat"},el("b",{text:String(n)}),el("span",{className:"mute",text:"working-day streak"})),
+   el("div",{className:"stat"},el("b",{text:String(longestStreak(S.P))}),el("span",{className:"mute",text:"longest streak"}))),
+  streakCalendar(S.P));
+}
 function renderAvatar(){
+ renderStreak();
  const av=$("avatar"),pop=$("pop");
  av.hidden=false;av.replaceChildren(faceOf());
  av.className="avatar"+(S.view==="profile"||S.view==="assess"?" on":"");
@@ -202,11 +217,13 @@ function renderAvatar(){
   el("div",{className:"who"},el("div",{className:"pfp"},faceOf()),el("div",null,el("b",{text:profileOf().name||"Your account"}),el("div",{className:"mute",text:S.name}))),
   ...[assessed()&&S.P.onboarded?item("Your profile",()=>{S.profileTab="details";show("profile")}):null,item("Sign out",()=>S.user.signOut())].filter(Boolean));
 }
-$("pop").addEventListener("beforetoggle",e=>{
+/* Each popover opens under its own button, kept on screen. */
+[["pop","avatar"],["streakpop","streak"]].forEach(([p,b])=>$(p).addEventListener("beforetoggle",e=>{
  if(e.newState!=="open")return;
- const r=$("avatar").getBoundingClientRect(),s=$("pop").style;
+ if(p==="streakpop")renderStreak(); // the date may have changed since the page was drawn
+ const r=$(b).getBoundingClientRect(),s=$(p).style;
  s.top=(r.bottom+8)+"px";s.right=Math.max(8,document.documentElement.clientWidth-r.right)+"px";
-});
+}));
 
 /* The profile page has its own address (#profile), so reload and the browser's Back button work. */
 function syncAddress(v){
@@ -543,12 +560,10 @@ async function loadToday(){
  }catch(e){S.todayErr=true}
 }
 function todayHeader(){
- const st=streakOf(S.P),days=(S.P.days||[]);
+ const days=(S.P.days||[]);
  const last7=days.slice(-7).filter(x=>typeof x.score==="number").map(x=>x.score);
  return el("div",{className:"stats"},
   el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
-  el("div",{className:"stat"},el("b",{text:String(st)}),el("span",{className:"mute",text:"working-day streak"})),
-  el("div",{className:"stat"},el("b",{text:String(longestStreak(S.P))}),el("span",{className:"mute",text:"longest streak"})),
   el("div",{className:"stat"},el("b",{text:last7.length?Math.round(mean(last7))+"/100":"-"}),el("span",{className:"mute",text:"average, last 7 days"})));
 }
 /* Questions already submitted today stay visible under whatever is happening now (new set, scoring, error). */
@@ -592,7 +607,6 @@ function renderRest(box){
     el("p",{text:"Get two more scenarios for today. Your earlier questions and feedback stay below, and your day score will include the new ones."}),more));
   }
  }
- nodes.push(el("div",{className:"stage"},el("h2",{text:"Your streak"}),streakCalendar(S.P)));
  if(S.lastDocs.length)nodes.push(resultView(S.lastDocs));
  box.replaceChildren(...nodes);
 }
@@ -778,6 +792,7 @@ async function finalizeSet(d){
   });
  });
  S.lastDocs=S.lastDocs.length&&S.lastDocs[0].countedDate===d.countedDate?S.lastDocs.concat(d):[d];S.setDoc=null;S.setView=null;
+ renderStreak();
 }
 function acc(title,open,...kids){return el("details",{className:"acc",open:!!open},el("summary",{text:title}),el("div",{className:"accbody"},...kids))}
 function fbNode(f){
@@ -887,11 +902,8 @@ function renderProgress(){
  wrap.append(el("h2",{style:"margin-top:8px",text:"Daily practice"}),
   el("div",{className:"stats"},
    el("div",{className:"stat"},el("b",{text:String(days.length)}),el("span",{className:"mute",text:"days completed"})),
-   el("div",{className:"stat"},el("b",{text:String(streakOf(P))}),el("span",{className:"mute",text:"working-day streak"})),
-   el("div",{className:"stat"},el("b",{text:String(longestStreak(P))}),el("span",{className:"mute",text:"longest streak"})),
    el("div",{className:"stat"},el("b",{text:scored.length?Math.round(mean(scored.map(x=>x.score)))+"/100":"-"}),el("span",{className:"mute",text:"average score"})),
    el("div",{className:"stat"},el("b",{text:scored.length>1?(function(){const a=scored[scored.length-1].score-scored[0].score;return(a>0?"+":"")+a})():"-"}),el("span",{className:"mute",text:"change since first day"}))));
- wrap.append(el("h3",{text:"Streak calendar"}),streakCalendar(P));
  if(!days.length)wrap.append(el("p",{className:"mute",text:"Your daily scores appear here after you submit your first set."}));
  else{
   const recent=days.slice(-30).filter(x=>typeof x.score==="number");
