@@ -45,7 +45,6 @@ main{min-width:0;grid-column:1;grid-row:2}
 #outline ol{list-style:none;margin:0;padding:0}
 #outline li{margin:2px 0}
 #outline li button{display:grid;grid-template-columns:22px 1fr;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-radius:12px;padding:7px 11px;color:var(--mute);font:400 14px/1.4 var(--sans)}
-#outline li button:hover{background:var(--pill)}
 #outline li button.on{background:var(--hover);color:var(--ink);font-weight:500}
 #outline .num{font:400 12px/1.6 var(--mono)}
 #outline .done .num{color:var(--ok);font-weight:600}
@@ -63,10 +62,8 @@ main{min-width:0;grid-column:1;grid-row:2}
 
 /* buttons */
 button{font:500 15px/1.4 var(--sans);background:var(--ink);color:var(--card);border:1px solid var(--ink);border-radius:999px;padding:10px 20px;cursor:pointer}
-button:hover:not(:disabled){filter:brightness(1.12)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line2)}
-button.ghost:hover:not(:disabled){background:var(--pill);filter:none}
 button.small{padding:5px 13px;font-size:13px}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .topright button{height:36px;border-color:transparent;flex:none}
@@ -84,7 +81,6 @@ button.streak{padding:0 12px;display:flex;align-items:center;gap:5px}
 .pfp{width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--acc);color:var(--onacc);font-weight:600}
 .pfp.big{width:88px;height:88px;font-size:34px}
 #pop .item{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-radius:12px;padding:9px 10px}
-#pop .item:hover{background:var(--pill)}
 
 /* fields */
 .field{display:block;margin:0 0 12px;font-weight:500;font-size:14px}
@@ -101,7 +97,6 @@ textarea.ans:disabled{opacity:.5;background:var(--inset)}
 .q{margin:22px 0 0;counter-reset:opt}
 .q b{display:block;margin-bottom:10px;font-weight:600}
 .opt{counter-increment:opt;position:relative;display:flex;gap:12px;align-items:center;padding:10px 13px;border:1px solid var(--line2);border-radius:8px;margin-bottom:7px;cursor:pointer;font-size:15px;line-height:1.55}
-.opt:hover{border-color:var(--acc)}
 .opt input{position:absolute;opacity:0;pointer-events:none}
 .opt::before{content:counter(opt,upper-alpha);flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font:400 11px var(--mono);color:var(--mute)}
 .opt:has(input:checked){background:var(--accbg);border-color:var(--acc)}
@@ -154,12 +149,47 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:500}
 .submitbar div:has(>span:empty){display:none}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 
+/* charts */
+.skills{padding:18px 20px}
+.skill{display:grid;grid-template-columns:128px 1fr 84px;gap:12px;align-items:center;padding:8px 8px;border-radius:10px;font-size:14px}
+.skill.overall{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0;margin-bottom:4px;font-weight:600}
+.skilltrack{position:relative;height:12px;background:var(--pill);border-radius:4px}
+.skilltrack .fillbar{display:block;height:100%;border-radius:0 4px 4px 0}
+.skilltrack .target{position:absolute;left:65%;top:-4px;bottom:-4px;border-left:1.5px dashed var(--mute)}
+.skilltrack .was{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--ink);box-shadow:0 0 0 1px var(--card);border-radius:2px}
+.skillval{text-align:right;white-space:nowrap}
+.skillkey{margin:10px 8px 0;font-size:13px}
+.skill:focus-visible,.hit:focus-visible{outline:2px solid var(--acc)}
+.skill:hover,.skill:focus-visible{background:var(--inset)}
+.hit:hover .mark,.hit:focus-visible .mark{stroke:var(--ink);stroke-width:2}
+#tip{position:fixed;z-index:20;pointer-events:none;max-width:min(280px,calc(100vw - 16px));background:var(--ink);color:var(--card);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+@media(max-width:560px){.skills{padding:14px 10px}.skill{grid-template-columns:1fr auto;gap:4px 10px}.skilltrack{grid-row:2;grid-column:1/-1}}
+
 /* bottom menu */
 .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .bottomnav button{flex:1;max-width:200px;height:var(--nav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent;color:var(--mute);border:0;border-radius:0;padding:0;font-size:12px}
 .bottomnav button.on{color:var(--acc)}
 .bottomnav svg{margin:0}
 
+
+/* hover: only where there is a real pointer, so nothing stays highlighted after a tap */
+button,.opt,summary,a,.acc,textarea.ans,.field input{transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s}
+@media (hover:hover){
+ button:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 82%,var(--acc));border-color:transparent}
+ button.ghost:not(:disabled):hover{background:var(--hover);border-color:var(--mute)}
+ .topright button.ghost:hover{border-color:transparent}
+ button.avatar:hover,button.avatar:not(:disabled):hover{background:var(--acc);box-shadow:0 0 0 3px var(--accbg),0 0 0 4px var(--acc)}
+ .tab:not(:disabled):hover,#outline li button:not(:disabled):hover,#pop .item:hover{background:var(--hover);color:var(--ink)}
+ .bottomnav button:not(:disabled):hover{background:var(--pill);color:var(--ink)}
+ .bottomnav button.on:not(:disabled):hover{color:var(--acc)}
+ .opt:hover{border-color:var(--acc);background:var(--accbg)}
+ summary:hover{text-decoration:underline;text-underline-offset:3px}
+ .acc>summary:hover{text-decoration:none;background:var(--hover);border-radius:11px}
+ a:hover{text-decoration-thickness:2px;color:color-mix(in srgb,var(--acc) 70%,var(--ink))}
+ textarea.ans:not(:disabled):hover,.field input:hover{border-color:var(--mute)}
+ tbody tr:hover{background:var(--inset)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:560px){.row{flex-wrap:wrap}.row .n{width:100%}.stage{padding:22px 18px}#headcard{padding:12px 16px 14px}}
 </style>
 <script>

@@ -90,7 +90,6 @@ const isWeekday=d=>{const x=(d||new Date()).getDay();return x>=1&&x<=5};
 function prevWeekday(d){const c=new Date(d.getTime());do{c.setDate(c.getDate()-1)}while(!isWeekday(c));return c}
 function nextWeekdayAfter(d){const c=new Date(d.getTime());do{c.setDate(c.getDate()+1)}while(!isWeekday(c));return c}
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-const COLS=["#2f5fd0","#d9822b","#1f8a4c","#b83280","#7c5cd6","#0e8aa0"];
 function level(p){
  if(p>=85)return{l:"Strong (about level 4)",c:"var(--ok)"};
  if(p>=65)return{l:"Ready (about level 3)",c:"var(--ok)"};
@@ -322,7 +321,7 @@ function radar(sc){
   g+=`<text x="${lx}" y="${ly+4}" text-anchor="${anchor}" font-size="12" fill="var(--ink)">${s.short}</text>`;
  });
  g+=`<polygon points="${sc.map((p,i)=>pt(i,R*p/100).join(",")).join(" ")}" fill="var(--acc)" fill-opacity=".25" stroke="var(--acc)" stroke-width="2"/>`;
- sc.forEach((p,i)=>{const[x,y]=pt(i,R*p/100);g+=`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--acc)"/>`});
+ sc.forEach((p,i)=>{const[x,y]=pt(i,R*p/100),tip=(STAGES[i].short+"&#10;"+p+"% · "+level(p).l).replace(/& /g,"&amp; ");g+=`<g class="hit" data-tip="${tip}" tabindex="0"><circle cx="${x}" cy="${y}" r="14" fill="transparent"/><circle class="mark" cx="${x}" cy="${y}" r="3.5" fill="var(--acc)"/></g>`});
  return`<svg viewBox="0 0 ${Sz} ${Sz}" width="${Sz}" role="img" aria-label="Radar chart of your six stage scores. Dashed ring marks the ready threshold of 65 percent.">${g}</svg><p class="mute" style="text-align:center">Dashed ring = ready threshold (65%)</p>`;
 }
 function report(){
@@ -873,39 +872,55 @@ function resultView(docs){
 }
 
 /* ---------- progress ---------- */
-function lineSvg(att){
- const W=640,H=260,L=36,R=12,T=12,B=30,n=att.length;
- const X=i=>n===1?L+(W-L-R)/2:L+(W-L-R)*i/(n-1);
- const Y=p=>T+(H-T-B)*(1-p/100);
- let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Overall and per-stage scores over time">`;
- [0,35,65,100].forEach(p=>{s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"${p===65?' stroke-dasharray="4 3"':''}/><text x="${L-6}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${p}</text>`});
- const line=(vals,col,w,op)=>{
-  const pts=vals.map((v,i)=>X(i)+","+Y(v)).join(" ");
-  let o=n>1?`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${op}" stroke-linejoin="round"/>`:"";
-  vals.forEach((v,i)=>{o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${w>2?4:2.5}" fill="${col}" fill-opacity="${op}"/>`});
-  return o;
+/* One bar per skill: latest score, the 65% target, and a tick at the first attempt once there are two. */
+function skillChart(att){
+ const first=att[0],last=att[att.length-1],many=att.length>1;
+ const row=(name,get,cls)=>{
+  const v=get(last),was=get(first),diff=v-was;
+  const tip=[name,(many?"Latest: ":"Score: ")+v+"% · "+level(v).l,v>=65?(v-65)+" points above the 65% target":(65-v)+" points short of the 65% target"];
+  if(many)tip.push("First: "+was+"% on "+fmtDate(first.t)+" ("+(diff>0?"+":"")+diff+")","Recent: "+att.slice(-5).map(a=>get(a)+"%").join(" → "));
+  const fill=el("i",{className:"fillbar",style:"width:"+v+"%;background:"+level(v).c});
+  const track=el("div",{className:"skilltrack"},fill,el("i",{className:"target"}),many?el("i",{className:"was",style:"left:"+was+"%"}):null);
+  const node=el("div",{className:"skill"+(cls||""),tabIndex:0,role:"img",ariaLabel:tip.join(". ")},
+   el("span",{className:"skillname",text:name}),track,el("span",{className:"skillval"},el("b",{text:v+"%"}),many&&diff?delta(v,was):null));
+  node.dataset.tip=tip.join("\n");
+  return node;
  };
- STAGES.forEach((_,k)=>{s+=line(att.map(a=>a.s[k]),COLS[k],1.5,.75)});
- s+=line(att.map(a=>a.o),"var(--ink)",3,1);
- s+=`<text x="${X(0)}" y="${H-8}" text-anchor="${n===1?"middle":"start"}" font-size="11" fill="var(--mute)">${fmtDate(att[0].t)}</text>`;
- if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtDate(att[n-1].t)}</text>`;
- return s+"</svg>";
+ return el("div",{className:"stage skills"},row("Overall",a=>a.o," overall"),STAGES.map((st,k)=>row(st.short,a=>a.s[k])),
+  el("p",{className:"mute skillkey",text:"Dashed line = ready target (65%)."+(many?" Black tick = your first attempt.":"")+" Point at a row for details."}));
 }
-function legend(){
- const d=el("div",{className:"legend"});
- const add=(c,t)=>{const s=el("span");s.append(el("i",{style:"background:"+c}),document.createTextNode(t));d.append(s)};
- add("var(--ink)","Overall");STAGES.forEach((st,k)=>add(COLS[k],st.short));return d;
+/* ---------- chart tooltip: any element with data-tip, by mouse, touch or keyboard ---------- */
+const tip=el("div",{id:"tip",role:"tooltip",hidden:true});
+document.body.append(tip);
+function showTip(node,x,y){
+ const [head,...rest]=node.dataset.tip.split("\n");
+ tip.replaceChildren(el("b",{text:head}),...rest.map(t=>el("div",{text:t})));
+ tip.hidden=false;
+ if(x===undefined){const r=node.getBoundingClientRect();x=r.left+r.width/2;y=r.top+8}
+ const w=tip.offsetWidth,h=tip.offsetHeight,vw=document.documentElement.clientWidth;
+ tip.style.left=Math.max(8,Math.min(x-w/2,vw-w-8))+"px";
+ tip.style.top=(y-h-14<8?y+18:y-h-14)+"px";
 }
+const hideTip=()=>{tip.hidden=true};
+const tipTarget=e=>e.target.closest&&e.target.closest("[data-tip]");
+["pointerover","pointermove","pointerdown"].forEach(t=>document.addEventListener(t,e=>{const n=tipTarget(e);if(n)showTip(n,e.clientX,e.clientY);else hideTip()}));
+document.addEventListener("focusin",e=>{const n=tipTarget(e);if(n&&n.matches(":focus-visible"))showTip(n)});
+document.addEventListener("focusout",hideTip);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")hideTip()});
+window.addEventListener("scroll",hideTip,{passive:true});
+document.documentElement.addEventListener("pointerleave",hideTip);
 function dayBars(days){
  const W=640,H=200,L=34,R=10,T=10,B=26,n=days.length;
  const bw=Math.min(28,(W-L-R)/n-4);
  const X=i=>L+(W-L-R)*(i+.5)/n;
  const Y=p=>T+(H-T-B)*(1-p/100);
- let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Daily practice scores">`;
+ let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="group" aria-label="Daily practice scores">`;
  [0,50,100].forEach(p=>{s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${p}</text>`});
  days.forEach((d,i)=>{
   if(typeof d.score!=="number")return;
-  s+=`<rect x="${X(i)-bw/2}" y="${Y(d.score)}" width="${bw}" height="${Y(0)-Y(d.score)}" rx="3" fill="${level(d.score).c}"/>`;
+  const col=(W-L-R)/n,label=fmtD(d.date)+": "+d.score+" out of 100, "+d.answered+" answered, "+d.skipped+" unanswered";
+  const tip=[fmtD(d.date),"Score: "+d.score+" / 100",d.answered+" answered, "+d.skipped+" unanswered"].join("&#10;");
+  s+=`<g class="hit" data-tip="${tip}" tabindex="0" role="img" aria-label="${label}"><rect x="${X(i)-col/2}" y="${T}" width="${col}" height="${Y(0)-T}" fill="transparent"/><rect class="mark" x="${X(i)-bw/2}" y="${Y(d.score)}" width="${bw}" height="${Y(0)-Y(d.score)}" rx="3" fill="${level(d.score).c}"/></g>`;
  });
  s+=`<text x="${X(0)}" y="${H-8}" text-anchor="start" font-size="11" fill="var(--mute)">${fmtD(days[0].date)}</text>`;
  if(n>1)s+=`<text x="${X(n-1)}" y="${H-8}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(days[n-1].date)}</text>`;
@@ -962,8 +977,7 @@ function renderProgress(){
  if(att.length){
   const first=att[0],last=att[att.length-1];
   wrap.append(el("p",{text:att.length+" saved attempt"+(att.length>1?"s":"")+". Overall score: "+last.o+"%"+(att.length>1?" ("+(last.o-first.o>=0?"+":"")+(last.o-first.o)+" since your first attempt).":".")}));
-  const chart=el("div");chart.innerHTML=lineSvg(att);
-  wrap.append(legend(),chart,el("p",{className:"mute",text:"Dashed line = ready threshold (65%). Retake every month from your profile."}));
+  wrap.append(skillChart(att),el("p",{className:"mute",text:"Retake every month from your profile to see how you move."}));
   wrap.append(el("h3",{text:"Your latest report: what to work on"}),buildPlan(last.s,last.a),copyBox(()=>planText(last.s,last.o,last.a)));
  }
  box.replaceChildren(wrap);
