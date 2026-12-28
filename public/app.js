@@ -699,9 +699,8 @@ function buildSetView(d){
   c.badge=el("span",{className:"badge"});
   c.skip=el("button",{type:"button",className:"ghost small"});
   c.skip.onclick=()=>{d.answers[sc.id].skip=!d.answers[sc.id].skip;updateSetUI();saveDaySoon()};
-  c.root.append(el("h2",null,document.createTextNode(((d.offset||0)+i+1)+". "+sc.name+", "+sc.role),c.badge),
+  c.root.append(el("div",{className:"qhead"},el("h2",null,document.createTextNode(((d.offset||0)+i+1)+". "+sc.name+", "+sc.role),c.badge),c.skip),
    el("p",{className:"mute"},el("span",{className:"chip",text:sc.domain}),document.createTextNode("  "+sc.company)),
-   el("p",null,c.skip),
    el("div",{className:"say",text:"\u201c"+sc.opening+"\u201d"}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"About the business"})),el("p",{className:"pre",text:sc.background}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"How the business works today (as the client describes it)"})),el("p",{className:"pre",text:sc.workflow}));
@@ -712,10 +711,9 @@ function buildSetView(d){
   c.panel=el("div",{role:"tabpanel"});
   c.next=el("button",{type:"button",className:"small",onclick:()=>{
    pick(c.nextTab);updateSetUI();c.ta[c.tab].focus({preventScroll:true});
-   c.tabs[c.tab].parentNode.scrollIntoView({behavior:"smooth",block:"nearest"});
+   c.next.parentNode.scrollIntoView({behavior:"smooth",block:"nearest"});
   }});
   c.left=el("span",{className:"mute"});
-  c.foot=el("div",{className:"btns ansfoot"},c.next,c.left);
   const pick=k=>{
    c.tab=k;
    FIELDS.forEach(([x])=>{const on=x===k;c.tabs[x].classList.toggle("on",on);c.tabs[x].ariaSelected=String(on)});
@@ -728,7 +726,7 @@ function buildSetView(d){
    c.ta[k]=ta;
    c.tabs[k]=el("button",{type:"button",className:"tab",role:"tab",onclick:()=>{pick(k);updateSetUI()}});
   });
-  c.root.append(el("h3",{text:"Your answer"}),el("div",{className:"tabs anstabs",role:"tablist",ariaLabel:"Parts of your answer"},FIELDS.map(([k])=>c.tabs[k])),c.panel,c.foot);
+  c.root.append(el("h3",{text:"Your answer"}),el("div",{className:"ansnav"},el("div",{className:"tabs anstabs",role:"tablist",ariaLabel:"Parts of your answer"},FIELDS.map(([k])=>c.tabs[k])),c.next,c.left),c.panel);
   pick((FIELDS.find(([k])=>!(a[k]||"").trim())||FIELDS[0])[0]); // open the first part still to do
   v.cards[sc.id]=c;v.root.append(c.root);
  });
@@ -755,14 +753,15 @@ function updateSetUI(){
    c.ta[k].disabled=!!a.skip||S.submitting;
    c.tabs[k].textContent=(full?"\u2713 ":"")+name;c.tabs[k].ariaLabel=name+(full?", filled in":", empty");
   });
-  // once this tab is filled, point to the next empty one (wrapping round) so no part is missed
+  // Next points to the next empty tab (wrapping round) so no part is missed; it works once this tab is filled
   const at=FIELDS.findIndex(([k])=>k===c.tab),todo=FIELDS.slice(at+1).concat(FIELDS.slice(0,at)).filter(([k])=>!(a[k]||"").trim());
   const filled=!!(a[c.tab]||"").trim();
-  c.foot.hidden=!!a.skip||!filled;
-  c.next.hidden=!todo.length;c.next.disabled=S.submitting;
+  c.next.hidden=!!a.skip||!todo.length;c.next.disabled=S.submitting||!filled;
   if(todo.length){c.nextTab=todo[0][0];c.next.textContent="Next: "+todo[0][3]}
-  c.left.textContent=todo.length?todo.length+(todo.length>1?" parts":" part")+" left to answer":"\u2713 All four parts answered";
-  c.skip.textContent=a.skip?"Undo: I want to answer this":"Mark as unanswered";
+  const left=todo.length+(filled?0:1);
+  c.left.hidden=!!a.skip;
+  c.left.textContent=!left?"\u2713 All four parts answered":!filled&&todo.length?"Fill in this part to continue":left+(left>1?" parts":" part")+" left to answer";
+  c.skip.textContent=a.skip?"Undo":"Mark as unanswered";c.skip.title=a.skip?"I want to answer this question":"";
   c.skip.disabled=S.submitting;
   if(a.skip||FIELDS.every(([k])=>(a[k]||"").trim()))ready++;
  });

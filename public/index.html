@@ -123,8 +123,10 @@ svg{max-width:100%;height:auto;display:block;margin:0 auto}
 .tabs{display:flex;gap:4px;margin:14px 0 18px;padding:5px;background:var(--card);border-radius:999px;width:max-content;max-width:100%;overflow-x:auto}
 .tab{background:transparent;color:var(--mute);border:0;padding:7px 16px;white-space:nowrap}
 .tab.on{background:var(--hover);color:var(--ink)}
-.anstabs{background:var(--pill);margin:8px 0 12px;scroll-margin:96px 0 160px}
-.ansfoot{align-items:center;margin-top:0}
+.ansnav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 14px;scroll-margin:96px 0 160px}
+.anstabs{background:var(--pill);margin:0}
+.qhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.qhead h2{min-width:0}.qhead button{flex:none}
+@media(max-width:560px){.qhead{flex-direction:column-reverse}.qhead button{align-self:flex-end}}
 .anstabs .tab.on{background:var(--card);box-shadow:0 0 0 1px var(--line2)}
 @media(max-width:560px){.anstabs{display:grid;grid-template-columns:1fr 1fr;width:100%;border-radius:16px}}
 [hidden]{display:none!important}
