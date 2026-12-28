@@ -40,8 +40,11 @@ a{color:var(--acc)}
 .segs i.on{background:var(--acc);opacity:1}
 main{min-width:0;grid-column:1;grid-row:2}
 #side{grid-column:2;grid-row:2;position:sticky;top:96px;max-height:calc(100vh - 180px);overflow:auto;border-radius:24px}
-#facts{background:var(--card);border-radius:24px;padding:16px 20px 8px;margin:0 0 18px;font-size:14px}
-#facts h3{margin:0 0 2px}#facts ul{margin:8px 0 12px;padding-left:18px}#facts li{margin:5px 0}
+#facts,.infacts{background:linear-gradient(var(--accbg),var(--accbg)),var(--card);border:1px solid color-mix(in srgb,var(--acc) 50%,transparent)}
+#facts .mute,.infacts .mute{color:color-mix(in srgb,var(--ink) 75%,var(--mute))}
+.infacts{border-radius:14px;padding:10px 14px}.infacts>.mute{margin:0}
+#facts{border-radius:24px;padding:16px 20px 8px;margin:0 0 18px;font-size:14px}
+#facts h3{margin:0 0 2px;color:var(--acc)}#facts ul{margin:8px 0 12px;padding-left:18px}#facts li{margin:5px 0}
 #outline{margin:0 0 18px;background:var(--card);border-radius:24px;padding:14px 12px}
 #headcard[hidden]+#side{top:12px}
 @media(min-width:900px){.infacts{display:none}}
