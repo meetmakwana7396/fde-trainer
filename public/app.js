@@ -69,12 +69,13 @@ ai:{act:"Build RAG over a real document set, write 30 evaluation questions with 
 };
 const DOMAINS=["Hospital billing and insurance claims","Retail chain inventory","University admissions","Construction project billing","Motor insurance claims","Road freight and logistics","Manufacturing finance and month-end close","SaaS customer support","IT staffing and recruitment","Hotels and restaurants","Bank loan operations","Telecom field service","Agri-trade and mandi supply","E-commerce returns","Pharma distribution","Property management","Legal and compliance services","Electricity and utility billing","Media and content operations","Government service delivery"];
 const SET_SIZE=2; // scenarios per set; "more" adds another set of this size on the same day
-const CRIT=[["q","Discovery questions"],["w","Workflow map"],["p","Pain number"],["f","Focus and phase 1"]];
+const CRIT=[["w","Workflow map"],["q","Discovery questions"],["p","Pain number"],["f","Focus and phase 1"]];
+// key, label, hint, tab name. The workflow comes first: understanding it leads to better questions.
 const FIELDS=[
- ["q","Your first 10 discovery questions","What would you ask before proposing anything? Open questions about the past, not leading ones.",6],
- ["w","The workflow, step by step, with minutes","Rebuild the process as numbered steps. Use the given times where you have them, estimate the rest and label them as assumed, and mark where time or money leaks.",6],
- ["p","The pain as a number, with assumptions","Show the formula. Mark which numbers were given and which you assumed. Give a monthly and an annual figure.",5],
- ["f","The one problem to solve first, why, and the phase 1 success metric","One problem, one metric with a baseline and a target.",5]];
+ ["w","The workflow, step by step, with minutes","Rebuild the process as numbered steps. Use the given times where you have them, estimate the rest and label them as assumed, and mark where time or money leaks.","Workflow"],
+ ["q","Your discovery questions (10 or more)","Now that you know the workflow, what would you ask before proposing anything? Ask as many as you need. Open questions about the past, not leading ones.","Questions"],
+ ["p","The pain as a number, with assumptions","Show the formula. Mark which numbers were given and which you assumed. Give a monthly and an annual figure.","Pain number"],
+ ["f","The one problem to solve first, why, and the phase 1 success metric","One problem, one metric with a baseline and a target.","Focus"]];
 const HABIT={q:"Write every discovery question about the last time it happened (walk me through...), never about the future or opinions.",w:"Number the steps, put minutes on each, and mark the one step where time or money leaks.",p:"Write the formula, label each input as given or assumed, and show both the monthly and the annual figure.",f:"Pick one problem, state why it comes first, and write a phase 1 metric with a baseline and a target."};
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
@@ -424,7 +425,7 @@ const GUIDE=[
 {t:"How each day works",b:()=>[
  el("p",{text:"Each working day you get two client scenarios from two different business domains. Every scenario is a client who names a solution but cannot yet name the problem."}),
  el("ul",null,
-  el("li",{text:"Answer four boxes for each scenario: your discovery questions, the workflow with minutes, the pain as a number, and the one problem to solve first."}),
+  el("li",{text:"Each scenario has four answer tabs: the workflow with minutes, your discovery questions, the pain as a number, and the one problem to solve first. Start with the workflow, because understanding it helps you ask more and better questions."}),
   el("li",{text:"You can submit only when both are answered. If you cannot answer one, mark it as unanswered. It is not scored, and you still get the worked answer to learn from."}),
   el("li",{text:"After you submit, your feedback and score appear straight away and are saved."}),
   el("li",{text:"Want more practice? After you submit, you can generate two more for the same day, as often as your daily limit allows. Your earlier questions and feedback stay on the page, and the day score covers everything you answered that day."}),
@@ -442,10 +443,10 @@ const GUIDE=[
   el("li",{text:"Not every fact matters. Some facts are distractions, and deciding what to ignore is part of the skill."}))]},
 {t:"A worked example",b:()=>[
  el("p",{text:"Scenario: a print shop owner says, \"We need an app to track jobs.\" Facts: 120 jobs a month. Preparing a quote by hand takes 25 minutes. About 15% of quotes are redone because specs were missing. Staff cost is about ₹300 an hour. The owner is also thinking about a new website."}),
- el("h3",{text:"1. Discovery questions"}),
- el("div",{className:"ex",text:"1. Walk me through the last quote you prepared, from the call to sending it.\n2. Where did the details come from, and where did you write them down?\n3. The last time a quote had to be redone, what was missing?\n4. How often does that happen in a month?\n5. Who else touches a quote before the customer gets it?\n6. How long did the last quote take, start to finish?\n7. What have you tried so far to fix this?\n8. Who decides on spending, and what budget is there?"}),
- el("h3",{text:"2. Workflow with minutes"}),
+ el("h3",{text:"1. Workflow with minutes"}),
  el("div",{className:"ex",text:"1. Customer sends specs on WhatsApp: 5 min\n2. Owner copies specs onto paper: 5 min\n3. Price rebuilt in Excel from the rate card each time: 15 min  (LEAK: same work repeated for every quote)\n4. Quote sent back: 0 min\nTotal 25 min. About 15% are redone because specs were missing."}),
+ el("h3",{text:"2. Discovery questions"}),
+ el("div",{className:"ex",text:"1. Walk me through the last quote you prepared, from the call to sending it.\n2. Where did the details come from, and where did you write them down?\n3. The last time a quote had to be redone, what was missing?\n4. How often does that happen in a month?\n5. Who else touches a quote before the customer gets it?\n6. How long did the last quote take, start to finish?\n7. What have you tried so far to fix this?\n8. Who decides on spending, and what budget is there?"}),
  el("h3",{text:"3. Pain as a number"}),
  el("div",{className:"ex",text:"Quotes: 120 x 25 min = 50 hours a month (given).\nRework: 15% x 120 = 18 quotes x 20 min = 6 hours (20 min is my assumption).\nTotal 56 hours x ₹300 = ₹16,800 a month, about ₹2.0 lakh a year (₹201,600)."}),
  el("h3",{text:"4. One problem and phase 1"}),
@@ -453,8 +454,8 @@ const GUIDE=[
 {t:"How you are scored",b:()=>[
  el("p",{text:"Each box is scored 0 to 4. The scenario total is out of 100. Your day score is the average of the scenarios you answered."}),
  el("ul",null,
-  el("li",null,el("b",{text:"Discovery questions: "}),document.createTextNode("4 means about 10 open questions about specific past events, covering workflow, frequency, cost of errors, who is affected, what was tried, and who decides.")),
   el("li",null,el("b",{text:"Workflow map: "}),document.createTextNode("4 means numbered steps with minutes, the leak clearly marked, and consistent with the facts.")),
+  el("li",null,el("b",{text:"Discovery questions: "}),document.createTextNode("4 means 10 or more open questions about specific past events, covering workflow, frequency, cost of errors, who is affected, what was tried, and who decides.")),
   el("li",null,el("b",{text:"Pain number: "}),document.createTextNode("4 means the right formula, given and assumed numbers labeled, monthly and annual figures, and correct arithmetic.")),
   el("li",null,el("b",{text:"Focus and phase 1: "}),document.createTextNode("4 means one problem with a reason, a phase 1 scope, and a metric with a baseline and a target."))),
  el("p",{className:"mute",text:"Unanswered scenarios are not scored, so skipping does not lower your average. Skipping too often means you are not practicing."})]},
@@ -690,7 +691,7 @@ function buildSetView(d){
  const how=el("button",{className:"ghost small",text:"How to answer"});how.onclick=()=>{guideIdx=0;show("guide")};
  v.root.append(el("p",null,how));
  d.scenarios.forEach((sc,i)=>{
-  const c={ta:{}};
+  const c={ta:{},tabs:{}};
   d.answers[sc.id]=d.answers[sc.id]||{};
   const a=d.answers[sc.id];
   c.root=el("div",{className:"stage"});
@@ -704,12 +705,20 @@ function buildSetView(d){
   sc.facts.forEach(x=>ul.append(el("li",{text:x})));
   det.append(el("summary",{text:"What you learned in the call (assume you asked)"}),ul,el("p",{className:"mute",text:"Not everything here is the right focus. Part of the exercise is deciding what matters."}));
   c.root.append(det);
-  FIELDS.forEach(([k,label,hint,rows])=>{
-   const ta=el("textarea",{className:"ans",rows,placeholder:hint,value:a[k]||""});
+  c.panel=el("div",{role:"tabpanel"});
+  const pick=k=>{
+   FIELDS.forEach(([x])=>{const on=x===k;c.tabs[x].classList.toggle("on",on);c.tabs[x].ariaSelected=String(on)});
+   const [,label]=FIELDS.find(f=>f[0]===k);
+   c.panel.replaceChildren(el("label",null,el("b",{text:label}),el("br"),c.ta[k]));
+  };
+  FIELDS.forEach(([k,,hint])=>{
+   const ta=el("textarea",{className:"ans",rows:10,placeholder:hint,value:a[k]||""});
    ta.addEventListener("input",()=>{d.answers[sc.id][k]=ta.value;updateSetUI();saveDaySoon()});
    c.ta[k]=ta;
-   c.root.append(el("label",null,el("b",{text:label}),el("br"),ta));
+   c.tabs[k]=el("button",{type:"button",className:"tab",role:"tab",onclick:()=>pick(k)});
   });
+  c.root.append(el("h3",{text:"Your answer"}),el("div",{className:"tabs anstabs",role:"tablist",ariaLabel:"Parts of your answer"},FIELDS.map(([k])=>c.tabs[k])),c.panel);
+  pick((FIELDS.find(([k])=>!(a[k]||"").trim())||FIELDS[0])[0]); // open the first part still to do
   c.skip=el("button",{className:"ghost small"});
   c.skip.onclick=()=>{d.answers[sc.id].skip=!d.answers[sc.id].skip;updateSetUI();saveDaySoon()};
   c.root.append(c.skip);
@@ -733,7 +742,11 @@ function updateSetUI(){
   const c=v.cards[sc.id],a=d.answers[sc.id]||{};
   const [t,cls]=scStatus(d,sc);
   c.badge.textContent=t;c.badge.className="badge "+cls;
-  FIELDS.forEach(([k])=>{c.ta[k].disabled=!!a.skip||S.submitting});
+  FIELDS.forEach(([k,,,name])=>{
+   const full=!!(a[k]||"").trim();
+   c.ta[k].disabled=!!a.skip||S.submitting;
+   c.tabs[k].textContent=(full?"\u2713 ":"")+name;c.tabs[k].ariaLabel=name+(full?", filled in":", empty");
+  });
   c.skip.textContent=a.skip?"Undo: I want to answer this":"Mark as unanswered";
   c.skip.disabled=S.submitting;
   if(a.skip||FIELDS.every(([k])=>(a[k]||"").trim()))ready++;
