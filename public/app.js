@@ -146,7 +146,22 @@ function chrome(view,head,side){
    el("span",{className:"num",text:it.done?"\u2713":String(i+1)}),el("span",null,it.text,it.note?el("small",{text:it.note}):null)))));
  }
  $("layout").classList.toggle("withside",!!side);
+ $("facts").hidden=true;placeFacts();
 }
+/* On wide screens the call facts sit beside the question being read; narrower screens keep them inside the question (see .infacts). */
+function placeFacts(){
+ const box=$("facts"),v=S.setView,d=S.setDoc;
+ if(S.view!=="today"||!v||!d||v.id!==d.id||!v.root.isConnected||v.root.getBoundingClientRect().bottom<120){box.hidden=true;return}
+ let at=0;d.scenarios.forEach((sc,i)=>{if(v.cards[sc.id].root.getBoundingClientRect().top<innerHeight*.4)at=i});
+ const sc=d.scenarios[at],key=d.id+sc.id;
+ if(box.dataset.key!==key){
+  box.dataset.key=key;$("side").scrollTop=0;
+  box.replaceChildren(el("h3",{text:"What you learned in the call"}),el("p",{className:"mute",text:((d.offset||0)+at+1)+". "+sc.name+" (assume you asked)"}),...factsList(sc));
+ }
+ box.hidden=false;
+}
+window.addEventListener("scroll",placeFacts,{passive:true});
+const factsList=sc=>[el("ul",null,sc.facts.map(x=>el("li",{text:x}))),el("p",{className:"mute",text:"Not everything here is the right focus. Part of the exercise is deciding what matters."})];
 /* segments and outline for a list of steps: finished ones are ticked, the first unfinished one is current */
 function steps(list){const cur=list.findIndex(x=>!x.done);return list.map((x,i)=>Object.assign(x,{on:i===cur}))}
 const segsOf=list=>list.map(x=>x.on?"on":x.done?"done":"");
@@ -704,10 +719,7 @@ function buildSetView(d){
    el("div",{className:"say",text:"\u201c"+sc.opening+"\u201d"}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"About the business"})),el("p",{className:"pre",text:sc.background}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"How the business works today (as the client describes it)"})),el("p",{className:"pre",text:sc.workflow}));
-  const det=el("details"),ul=el("ul");
-  sc.facts.forEach(x=>ul.append(el("li",{text:x})));
-  det.append(el("summary",{text:"What you learned in the call (assume you asked)"}),ul,el("p",{className:"mute",text:"Not everything here is the right focus. Part of the exercise is deciding what matters."}));
-  c.root.append(det);
+  c.root.append(el("details",{className:"infacts"},el("summary",{text:"What you learned in the call (assume you asked)"}),...factsList(sc)));
   c.panel=el("div",{role:"tabpanel"});
   c.next=el("button",{type:"button",className:"small",onclick:()=>{
    pick(c.nextTab);updateSetUI();c.ta[c.tab].focus({preventScroll:true});

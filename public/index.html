@@ -31,7 +31,7 @@ a{color:var(--acc)}
 .topright{display:flex;gap:4px;align-items:center;flex:none;background:var(--card);border-radius:999px;padding:5px;box-shadow:0 1px 3px rgba(31,26,20,.07)}
 
 .layout{max-width:1040px;margin:0 auto;padding:16px 16px 40px;display:grid;grid-template-columns:minmax(0,760px);justify-content:center;column-gap:24px;align-items:start}
-.layout.withside{grid-template-columns:minmax(0,1fr) 264px}
+.layout.withside{max-width:1100px;grid-template-columns:minmax(0,1fr) clamp(264px,28vw,310px)}
 #headcard{grid-column:1/-1;position:sticky;top:8px;z-index:6;background:var(--card);border-radius:18px;padding:14px 24px 16px;margin-bottom:18px;box-shadow:0 -8px 0 var(--bg),0 1px 3px rgba(31,26,20,.07)}
 .headrow{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
 .segs{display:flex;gap:5px;margin-top:8px}
@@ -39,8 +39,12 @@ a{color:var(--acc)}
 .segs i.done{background:var(--acc);opacity:.45}
 .segs i.on{background:var(--acc);opacity:1}
 main{min-width:0;grid-column:1;grid-row:2}
-#outline{grid-column:2;grid-row:2;position:sticky;top:96px;margin:0 0 18px;max-height:calc(100vh - 180px);overflow:auto;background:var(--card);border-radius:24px;padding:14px 12px}
-#headcard[hidden]+#outline{top:12px}
+#side{grid-column:2;grid-row:2;position:sticky;top:96px;max-height:calc(100vh - 180px);overflow:auto;border-radius:24px}
+#facts{background:var(--card);border-radius:24px;padding:16px 20px 8px;margin:0 0 18px;font-size:14px}
+#facts h3{margin:0 0 2px}#facts ul{margin:8px 0 12px;padding-left:18px}#facts li{margin:5px 0}
+#outline{margin:0 0 18px;background:var(--card);border-radius:24px;padding:14px 12px}
+#headcard[hidden]+#side{top:12px}
+@media(min-width:900px){.infacts{display:none}}
 #outline summary{list-style:none;pointer-events:none;color:var(--mute);font:500 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 11px 10px}
 #outline summary::-webkit-details-marker{display:none}
 #outline ol{list-style:none;margin:0;padding:0}
@@ -53,7 +57,9 @@ main{min-width:0;grid-column:1;grid-row:2}
 .stage,.verdict,#report,#assessback{scroll-margin-top:96px}
 @media(max-width:899px){
  .layout,.layout.withside{grid-template-columns:minmax(0,1fr)}
- #outline{grid-column:1;position:static;max-height:none;border-radius:18px}
+ #side{grid-column:1;position:static;max-height:none;overflow:visible}
+ #facts{display:none}
+ #outline{border-radius:18px}
  #outline summary{pointer-events:auto;cursor:pointer;padding:2px 11px}
  #outline summary::after{content:"\25BE";float:right}
  #outline[open] summary{padding-bottom:10px}
@@ -250,7 +256,7 @@ button,.opt,summary,a,.acc,textarea.ans,.field input{transition:background-color
 <div id="streakpop" popover></div>
 <div class="layout" id="layout">
 <div id="headcard" hidden></div>
-<details id="outline" hidden><summary></summary><ol></ol></details>
+<div id="side"><details id="outline" hidden><summary></summary><ol></ol></details><section id="facts" aria-label="What you learned in the call" hidden></section></div>
 <main>
 <div id="v-boot"><p class="mute" id="bootmsg">Loading…</p></div>
 <div id="v-assess" hidden>
