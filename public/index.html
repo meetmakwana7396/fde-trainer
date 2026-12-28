@@ -86,6 +86,9 @@ button.streak{padding:0 12px;display:flex;align-items:center;gap:5px}
 #pop .item{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-radius:12px;padding:9px 10px}
 
 /* fields */
+.ask{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.ask::backdrop{background:rgba(0,0,0,.45)}
+.ask ol{margin:6px 0 16px;padding-left:22px}.ask li{margin:6px 0}.ask form{margin-bottom:14px}
 .field{display:block;margin:0 0 12px;font-weight:500;font-size:14px}
 .field input{display:block;width:100%;font:400 16px var(--sans);padding:10px 12px;margin-top:4px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink)}
 input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
@@ -120,7 +123,8 @@ svg{max-width:100%;height:auto;display:block;margin:0 auto}
 .tabs{display:flex;gap:4px;margin:14px 0 18px;padding:5px;background:var(--card);border-radius:999px;width:max-content;max-width:100%;overflow-x:auto}
 .tab{background:transparent;color:var(--mute);border:0;padding:7px 16px;white-space:nowrap}
 .tab.on{background:var(--hover);color:var(--ink)}
-.anstabs{background:var(--pill);margin:8px 0 12px}
+.anstabs{background:var(--pill);margin:8px 0 12px;scroll-margin:96px 0 160px}
+.ansfoot{align-items:center;margin-top:0}
 .anstabs .tab.on{background:var(--card);box-shadow:0 0 0 1px var(--line2)}
 @media(max-width:560px){.anstabs{display:grid;grid-template-columns:1fr 1fr;width:100%;border-radius:16px}}
 [hidden]{display:none!important}

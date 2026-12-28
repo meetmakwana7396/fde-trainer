@@ -30,7 +30,7 @@ Updating an existing install: run `supabase/schema.sql` again (safe to repeat), 
 Never put the `service_role` key anywhere. This project does not use it.
 
 ## Notes
-- Anyone signed in can add their own Gemini API key in their profile (avatar > Your profile > **API key**). It is kept in their browser, passed to the function with each request and not stored or logged there. Their calls use Gemini on their quota (even if `PROVIDER` is `anthropic`) and do not count toward `DAILY_LIMIT`.
+- Anyone signed in can add their own Gemini API key in their profile (avatar > Your profile > **API key**). It is kept in their browser, passed to the function with each request and not stored or logged there. Their calls use Gemini on their quota (even if `PROVIDER` is `anthropic`) and do not count toward `DAILY_LIMIT`. People without a key in their browser see a reminder with instructions at 1 PM and 5 PM their time (`KEY_ASK_HOURS` in `public/app.js`).
 - Admins see each person's summary (scores, streak, domains). Scenarios and answers stay private to each person.
 - Netlify Functions have a time limit on each call (about 10 to 26 seconds depending on plan). If scoring times out, choose a faster model (`GEMINI_MODEL` or `ANTHROPIC_MODEL`).
 - Gemini's free tier has low per-minute request limits. The app writes or scores up to 3 scenarios at once, so busy moments may show "Busy, try again".

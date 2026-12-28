@@ -178,6 +178,7 @@ async function boot(){
  renderAvatar();
  $("v-boot").hidden=true;
  route();
+ startKeyAsk();
 }
 function assessed(){return !!(S.P&&S.P.assessment&&S.P.assessment.attempts&&S.P.assessment.attempts.length)}
 function route(){
@@ -696,8 +697,11 @@ function buildSetView(d){
   const a=d.answers[sc.id];
   c.root=el("div",{className:"stage"});
   c.badge=el("span",{className:"badge"});
+  c.skip=el("button",{type:"button",className:"ghost small"});
+  c.skip.onclick=()=>{d.answers[sc.id].skip=!d.answers[sc.id].skip;updateSetUI();saveDaySoon()};
   c.root.append(el("h2",null,document.createTextNode(((d.offset||0)+i+1)+". "+sc.name+", "+sc.role),c.badge),
    el("p",{className:"mute"},el("span",{className:"chip",text:sc.domain}),document.createTextNode("  "+sc.company)),
+   el("p",null,c.skip),
    el("div",{className:"say",text:"\u201c"+sc.opening+"\u201d"}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"About the business"})),el("p",{className:"pre",text:sc.background}),
    el("p",{style:"margin:10px 0 2px"},el("b",{text:"How the business works today (as the client describes it)"})),el("p",{className:"pre",text:sc.workflow}));
@@ -706,7 +710,14 @@ function buildSetView(d){
   det.append(el("summary",{text:"What you learned in the call (assume you asked)"}),ul,el("p",{className:"mute",text:"Not everything here is the right focus. Part of the exercise is deciding what matters."}));
   c.root.append(det);
   c.panel=el("div",{role:"tabpanel"});
+  c.next=el("button",{type:"button",className:"small",onclick:()=>{
+   pick(c.nextTab);updateSetUI();c.ta[c.tab].focus({preventScroll:true});
+   c.tabs[c.tab].parentNode.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }});
+  c.left=el("span",{className:"mute"});
+  c.foot=el("div",{className:"btns ansfoot"},c.next,c.left);
   const pick=k=>{
+   c.tab=k;
    FIELDS.forEach(([x])=>{const on=x===k;c.tabs[x].classList.toggle("on",on);c.tabs[x].ariaSelected=String(on)});
    const [,label]=FIELDS.find(f=>f[0]===k);
    c.panel.replaceChildren(el("label",null,el("b",{text:label}),el("br"),c.ta[k]));
@@ -715,13 +726,10 @@ function buildSetView(d){
    const ta=el("textarea",{className:"ans",rows:10,placeholder:hint,value:a[k]||""});
    ta.addEventListener("input",()=>{d.answers[sc.id][k]=ta.value;updateSetUI();saveDaySoon()});
    c.ta[k]=ta;
-   c.tabs[k]=el("button",{type:"button",className:"tab",role:"tab",onclick:()=>pick(k)});
+   c.tabs[k]=el("button",{type:"button",className:"tab",role:"tab",onclick:()=>{pick(k);updateSetUI()}});
   });
-  c.root.append(el("h3",{text:"Your answer"}),el("div",{className:"tabs anstabs",role:"tablist",ariaLabel:"Parts of your answer"},FIELDS.map(([k])=>c.tabs[k])),c.panel);
+  c.root.append(el("h3",{text:"Your answer"}),el("div",{className:"tabs anstabs",role:"tablist",ariaLabel:"Parts of your answer"},FIELDS.map(([k])=>c.tabs[k])),c.panel,c.foot);
   pick((FIELDS.find(([k])=>!(a[k]||"").trim())||FIELDS[0])[0]); // open the first part still to do
-  c.skip=el("button",{className:"ghost small"});
-  c.skip.onclick=()=>{d.answers[sc.id].skip=!d.answers[sc.id].skip;updateSetUI();saveDaySoon()};
-  c.root.append(c.skip);
   v.cards[sc.id]=c;v.root.append(c.root);
  });
  v.bar=el("div",{className:"submitbar"});
@@ -747,6 +755,13 @@ function updateSetUI(){
    c.ta[k].disabled=!!a.skip||S.submitting;
    c.tabs[k].textContent=(full?"\u2713 ":"")+name;c.tabs[k].ariaLabel=name+(full?", filled in":", empty");
   });
+  // once this tab is filled, point to the next empty one (wrapping round) so no part is missed
+  const at=FIELDS.findIndex(([k])=>k===c.tab),todo=FIELDS.slice(at+1).concat(FIELDS.slice(0,at)).filter(([k])=>!(a[k]||"").trim());
+  const filled=!!(a[c.tab]||"").trim();
+  c.foot.hidden=!!a.skip||!filled;
+  c.next.hidden=!todo.length;c.next.disabled=S.submitting;
+  if(todo.length){c.nextTab=todo[0][0];c.next.textContent="Next: "+todo[0][3]}
+  c.left.textContent=todo.length?todo.length+(todo.length>1?" parts":" part")+" left to answer":"\u2713 All four parts answered";
   c.skip.textContent=a.skip?"Undo: I want to answer this":"Mark as unanswered";
   c.skip.disabled=S.submitting;
   if(a.skip||FIELDS.every(([k])=>(a[k]||"").trim()))ready++;
@@ -1024,7 +1039,7 @@ function renderProfile(){
  box.replaceChildren(el("button",{className:"ghost small",text:"Back",onclick:leaveProfile}),el("h2",{style:"margin-top:12px",text:"Profile"}),tabs,...panels[S.profileTab]());
 }
 /* The person's own Gemini key. It is kept in this browser only. */
-function keyCard(){
+function keyForm(onSaved){
  const msg=el("p",{className:"mute",role:"status",style:"margin:10px 0 0"});
  const key=field("Gemini API key",{type:"password",autocomplete:"off",spellcheck:false});
  const remove=el("button",{type:"button",className:"ghost",text:"Remove key",onclick:()=>{S.user.setKey("");status()}});
@@ -1038,12 +1053,58 @@ function keyCard(){
   e.preventDefault();const k=key.input.value.trim();
   if(!/^[\w.-]{20,200}$/.test(k)){msg.textContent="That does not look like a Gemini key. Copy the whole key and try again.";return}
   try{S.user.setKey(k)}catch(err){msg.textContent="This browser would not save the key.";return}
-  key.input.value="";status();
+  key.input.value="";status();if(onSaved)onSaved();
  };
  status();
+ return form;
+}
+const keyPrivacy=()=>el("p",{className:"mute",text:"The key is saved in this browser only, not in the database. It is sent to this site's server with each request so the server can call Google. Do not save it on a shared computer."});
+function keyCard(){
  return el("div",{className:"stage"},el("h2",{text:"Your Gemini API key"}),
   el("p",{className:"mute"},"Optional. With your own key, scenarios and scoring use your Google quota and do not count toward the daily limit here. Get a key at ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener noreferrer",text:"aistudio.google.com"}),"."),
-  el("p",{className:"mute",text:"The key is saved in this browser only, not in the database. It is sent to this site's server with each request so the server can call Google. Do not save it on a shared computer."}),form);
+  keyPrivacy(),keyForm());
+}
+/* Reminder to add a key: at 1 PM and 5 PM local time, until this browser has one.
+   If the app is closed at that time, it shows on the next visit that day. Only the latest missed one shows. */
+const KEY_ASK_HOURS=[13,17];
+let keyAsked="",lastTyped=0,keyTimer=null;
+document.addEventListener("input",()=>{lastTyped=Date.now()},true);
+function checkKeyAsk(){
+ if(!S.me||document.visibilityState!=="visible"||S.user.getKey())return;
+ const hour=KEY_ASK_HOURS.filter(h=>new Date().getHours()>=h).pop();
+ if(!hour)return;
+ const slot=todayStr()+" "+hour,store="keyAsk:"+S.me;
+ let seen="";try{seen=localStorage.getItem(store)||""}catch(e){}
+ if(seen===slot||keyAsked===slot)return;
+ const open=!!document.querySelector("dialog[open]");
+ if(!open&&Date.now()-lastTyped<10000)return; // do not cut in while someone is typing; the timer tries again
+ keyAsked=slot;try{localStorage.setItem(store,slot)}catch(e){}
+ if(!open)openKeyAsk();
+}
+function startKeyAsk(){
+ if(keyTimer)return;
+ keyTimer=setInterval(checkKeyAsk,15000);
+ document.addEventListener("visibilitychange",checkKeyAsk);
+ checkKeyAsk();
+}
+function openKeyAsk(){
+ const dlg=el("dialog",{className:"ask"}),close=()=>dlg.close();
+ const title=t=>el("h2",{id:"asktitle",text:t});
+ dlg.setAttribute("aria-labelledby","asktitle");
+ dlg.onclose=()=>dlg.remove();
+ dlg.append(title("Add your Gemini API key"),
+  el("p",{text:"With your own key, your scenarios and scoring use your Google quota instead of the shared one, and do not count toward the daily limit here. Google's free tier is normally enough for daily practice."}),
+  el("h3",{text:"How to get a key"}),
+  el("ol",null,
+   el("li",null,"Open ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener noreferrer",text:"the API keys page in Google AI Studio"})," and sign in with your Google account. Accept the terms if asked."),
+   el("li",null,"Click ",el("b",{text:"Create API key"}),". If a key is already listed, you can use that one."),
+   el("li",{text:"Copy the whole key, come back here and paste it below."})),
+  keyForm(()=>{
+   dlg.replaceChildren(title("Your key is saved"),el("p",{text:"You will not see this reminder again in this browser. You can change or remove the key in your profile, on the API key tab."}),el("button",{type:"button",text:"Done",onclick:close}));
+   if(S.view==="profile")renderProfile();
+  }),
+  keyPrivacy(),el("button",{type:"button",className:"ghost",text:"Not now",onclick:close}));
+ document.body.append(dlg);dlg.showModal();
 }
 function field(label,props){const input=el("input",props);return{input,node:el("label",{className:"field"},label,input)}}
 /* Cropped to a small square so it can live in the person's own record. */
