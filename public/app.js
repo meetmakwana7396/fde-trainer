@@ -873,7 +873,18 @@ async function finalizeSet(d){
  renderStreak();
 }
 function acc(title,open,...kids){return el("details",{className:"acc",open:!!open},el("summary",{text:title}),el("div",{className:"accbody"},...kids))}
-function fbNode(f){
+/* Each part of the answer beside its full-marks version, so the two can be read line for line. */
+function compareNode(f,a){
+ const col=(cls,title,text)=>el("div",{className:"cmpcol "+cls},el("span",{className:"cmpwho",text:title}),el("p",{className:"pre"+(text?"":" mute"),text:text||"Left blank."}));
+ return acc("Your answer vs full marks",false,FIELDS.map(([k,label])=>{
+  const v=(f.scores&&f.scores[k])||0;
+  return el("section",{className:"cmp"},
+   el("h3",null,label,el("span",{className:"cmpscore",text:v+" / 4"})),
+   el("div",{className:"cmpgrid"},col("mine","Your answer",(a[k]||"").trim()),col("full","Full marks",f.model[k])));
+ }));
+}
+function fbNode(f,a){
+ const compare=a&&!f.skipped&&f.model;
  const box=el("div",{className:"fb"});
  if(f.skipped){
   box.append(el("p",null,el("b",{text:"Marked unanswered. "}),el("span",{className:"mute",text:"Not scored. Here is how to approach it."})));
@@ -885,9 +896,10 @@ function fbNode(f){
    r.append(el("div",{className:"n",text:n}),el("div",{className:"b"},bar),el("div",{className:"v",text:v+" / 4"}));box.append(r);
   });
  }
+ if(compare)box.append(compareNode(f,a));
  const list=(t,a,open)=>{if(a&&a.length)box.append(acc(t,open,el("ul",null,a.map(x=>el("li",{text:x})))))};
  list("What you did well",f.strengths);list("What to improve",f.improve,true);
- if(f.model)box.append(acc("Model answer (full marks)",f.skipped,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:f.model[k]})]).flat()));
+ if(f.model&&!compare)box.append(acc("Model answer (full marks)",f.skipped,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:f.model[k]})]).flat()));
  if(f.reference)box.append(acc("Reference pain calculation",f.skipped,el("p",{className:"pre",text:f.reference}))); // feedback saved before model answers existed
  if(f.domainNote)box.append(acc("Domain knowledge: "+(f.domain||""),false,el("p",{text:f.domainNote})));
  if(f.next)box.append(acc("Next step",false,el("p",{text:f.next})));
@@ -909,8 +921,8 @@ function resultView(docs){
    el("div",{className:"say",text:"\u201c"+s.opening+"\u201d"}));
   card.append(acc("Full scenario",false,el("p",{className:"pre",text:s.background}),el("p",{className:"pre",text:s.workflow}),el("ul",null,s.facts.map(x=>el("li",{text:x})))));
   const a=(d.answers&&d.answers[s.id])||{};
-  if(!f.skipped){card.append(acc("Your answer",false,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:a[k]||""})]).flat()))}
-  card.append(fbNode(f));
+  if(!f.skipped&&!f.model){card.append(acc("Your answer",false,FIELDS.map(([k,l])=>[el("h3",{text:l}),el("p",{className:"pre",text:a[k]||""})]).flat()))}
+  card.append(fbNode(f,a));
   wrap.append(card);
  }));
  return wrap;

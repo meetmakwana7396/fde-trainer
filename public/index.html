@@ -162,6 +162,15 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-weight:500}
 .accbody{padding:0 15px 8px}.accbody h3:first-child{margin-top:0}
 .fb{border:1px solid var(--line2);border-radius:18px;padding:16px 18px;margin-top:16px;background:var(--inset)}
 .pre{white-space:pre-wrap}
+.cmp{margin:14px 0}.cmp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 8px}
+.cmpscore{flex:none;font:500 12px var(--mono);color:var(--mute)}
+.cmpgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cmpcol{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 13px;font-size:14px;overflow-wrap:anywhere}
+.cmpcol.full{border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
+.cmpcol p{margin:4px 0 0}
+.cmpwho{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.cmpcol.full .cmpwho{color:var(--ok)}
+@media(max-width:640px){.cmpgrid{grid-template-columns:minmax(0,1fr)}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
 .stat{background:var(--card);border-radius:18px;padding:14px 18px}
 .stat b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.3}
