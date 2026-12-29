@@ -751,6 +751,13 @@ function buildSetView(d){
  v.root.append(v.bar);
  return v;
 }
+/* A tab's hover preview: what is written in it, cut off before the tooltip outgrows the screen. */
+function preview(text){
+ const full=(text||"").trim();
+ if(!full)return "Nothing written yet.";
+ const cut=full.split("\n").slice(0,6).join("\n").slice(0,280).trimEnd();
+ return cut.length<full.length?cut+"\u2026":cut;
+}
 function updateSetUI(){
  const d=S.setDoc,v=S.setView;if(!d||!v||v.id!==d.id)return;
  const created=d.createdDate===todayStr()?"today":"from "+fmtD(d.createdDate);
@@ -764,6 +771,7 @@ function updateSetUI(){
    const full=!!(a[k]||"").trim();
    c.ta[k].disabled=!!a.skip||S.submitting;
    c.tabs[k].textContent=(full?"\u2713 ":"")+name;c.tabs[k].ariaLabel=name+(full?", filled in":", empty");
+   c.tabs[k].dataset.tip=name+"\n"+preview(a[k]);
   });
   // Next points to the next empty tab (wrapping round) so no part is missed; it works once this tab is filled
   const at=FIELDS.findIndex(([k])=>k===c.tab),todo=FIELDS.slice(at+1).concat(FIELDS.slice(0,at)).filter(([k])=>!(a[k]||"").trim());
