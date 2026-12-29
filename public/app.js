@@ -751,13 +751,6 @@ function buildSetView(d){
  v.root.append(v.bar);
  return v;
 }
-/* A tab's hover preview: what is written in it, cut off before the tooltip outgrows the screen. */
-function preview(text){
- const full=(text||"").trim();
- if(!full)return "Nothing written yet.";
- const cut=full.split("\n").slice(0,6).join("\n").slice(0,280).trimEnd();
- return cut.length<full.length?cut+"\u2026":cut;
-}
 function updateSetUI(){
  const d=S.setDoc,v=S.setView;if(!d||!v||v.id!==d.id)return;
  const created=d.createdDate===todayStr()?"today":"from "+fmtD(d.createdDate);
@@ -771,7 +764,8 @@ function updateSetUI(){
    const full=!!(a[k]||"").trim();
    c.ta[k].disabled=!!a.skip||S.submitting;
    c.tabs[k].textContent=(full?"\u2713 ":"")+name;c.tabs[k].ariaLabel=name+(full?", filled in":", empty");
-   c.tabs[k].dataset.tip=name+"\n"+preview(a[k]);
+   c.tabs[k].dataset.tip=name+"\n"+((a[k]||"").trim()||"Nothing written yet.");
+   c.tabs[k].dataset.tipFull="";
   });
   // Next points to the next empty tab (wrapping round) so no part is missed; it works once this tab is filled
   const at=FIELDS.findIndex(([k])=>k===c.tab),todo=FIELDS.slice(at+1).concat(FIELDS.slice(0,at)).filter(([k])=>!(a[k]||"").trim());
@@ -957,20 +951,42 @@ function skillChart(att){
 /* ---------- chart tooltip: any element with data-tip, by mouse, touch or keyboard ---------- */
 const tip=el("div",{id:"tip",role:"tooltip",hidden:true});
 document.body.append(tip);
+let tipNode=null,tipTimer=0;
 function showTip(node,x,y){
+ clearTimeout(tipTimer);
+ const full=node.hasAttribute("data-tip-full");
+ if(full&&node===tipNode&&!tip.hidden)return; // rebuilding would lose the reader's scroll position
+ tipNode=node;tip.classList.toggle("full",full);tip.style.maxHeight="";
  const [head,...rest]=node.dataset.tip.split("\n");
  tip.replaceChildren(el("b",{text:head}),...rest.map(t=>el("div",{text:t})));
  tip.hidden=false;
+ if(full){placeFull(node);return}
  if(x===undefined){const r=node.getBoundingClientRect();x=r.left+r.width/2;y=r.top+8}
  const w=tip.offsetWidth,h=tip.offsetHeight,vw=document.documentElement.clientWidth;
  tip.style.left=Math.max(8,Math.min(x-w/2,vw-w-8))+"px";
  tip.style.top=(y-h-14<8?y+18:y-h-14)+"px";
 }
-const hideTip=()=>{tip.hidden=true};
+/* A whole answer stays put beside its tab, so the pointer can move onto it and scroll. */
+function placeFull(node){
+ tip.scrollTop=0;
+ const r=node.getBoundingClientRect(),vw=document.documentElement.clientWidth,above=r.top-12,below=window.innerHeight-r.bottom-12;
+ const down=tip.offsetHeight>above&&below>above;
+ tip.style.maxHeight=(down?below:above)+"px";
+ tip.style.left=Math.max(8,Math.min(r.left+r.width/2-tip.offsetWidth/2,vw-tip.offsetWidth-8))+"px";
+ tip.style.top=(down?r.bottom+4:r.top-4-tip.offsetHeight)+"px";
+}
+const hideTip=()=>{clearTimeout(tipTimer);tip.hidden=true};
 const tipTarget=e=>e.target.closest&&e.target.closest("[data-tip]");
-["pointerover","pointermove","pointerdown"].forEach(t=>document.addEventListener(t,e=>{const n=tipTarget(e);if(n)showTip(n,e.clientX,e.clientY);else hideTip()}));
+["pointerover","pointermove","pointerdown"].forEach(t=>document.addEventListener(t,e=>{
+ const n=tipTarget(e);
+ if(n)return showTip(n,e.clientX,e.clientY);
+ clearTimeout(tipTimer);
+ if(tip.contains(e.target))return;
+ if(t!=="pointerdown"&&tip.classList.contains("full"))tipTimer=setTimeout(hideTip,250); // time to cross the gap
+ else hideTip();
+}));
 document.addEventListener("focusin",e=>{const n=tipTarget(e);if(n&&n.matches(":focus-visible"))showTip(n)});
-document.addEventListener("focusout",hideTip);
+document.addEventListener("focusout",e=>{if(tipTarget(e))hideTip()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")hideTip()});
 window.addEventListener("scroll",hideTip,{passive:true});
 document.documentElement.addEventListener("pointerleave",hideTip);
